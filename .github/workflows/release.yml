@@ -27,7 +27,7 @@ jobs:
       - run: npm install -g npm@latest # trusted publishing needs npm 11.5.1 or later
       - run: npm ci --ignore-scripts
       - run: npm run check
-      - uses: changesets/action@v1
+      - uses: changesets/action@v2
         with:
           version: npm run version-packages
           publish: npm run release
