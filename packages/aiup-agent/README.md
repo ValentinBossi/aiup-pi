@@ -12,8 +12,9 @@ aiup
 Needs Node.js 22.19 or later, and Python 3 for the bundled AIUP scripts. On the first start, choose a model
 provider with `/login`.
 
-`aiup` accepts every pi option and subcommand (`aiup -p "..."`, `aiup --model ...`, `aiup mcp add ...`) and shares pi's
-configuration in `~/.pi/agent`. `aiup --version` shows the versions of this package, the AIUP extension, and pi;
+`aiup` accepts every pi option and subcommand (`aiup -p "..."`, `aiup --model ...`, `aiup mcp add ...`) but is a separate app:
+it keeps its own configuration in `~/.aiup/agent` and never touches an installed pi. Add your own skills for `aiup` in
+`~/.aiup/agent/skills/<name>/SKILL.md`. `aiup --version` shows the versions of this package, the AIUP extension, and pi;
 `aiup update` updates this package.
 
 Commands, layer selection, and how it works: see the

@@ -22,8 +22,9 @@ and still handles any other coding task.
 | [`@bss/aiup-agent`](packages/aiup-agent) | Anyone: a ready AIUP agent, pi included | `npm install -g @bss/aiup-agent`, then `aiup` |
 | [`@bss/pi-aiup`](packages/pi-aiup) | People who already use pi | `pi install npm:@bss/pi-aiup` |
 
-Both share pi's configuration (`~/.pi/agent`): log-ins, models, settings, and sessions. Use one or the other; if
-both are installed, the extension loads only once.
+`aiup` is a separate app: it keeps its own configuration in `~/.aiup/agent` (log-ins, models, settings, sessions,
+packages, extensions, skills, MCP servers) and never reads or changes an installed pi's `~/.pi/agent`. See
+[Separation from pi](#separation-from-pi).
 
 ## Quick start
 
@@ -69,6 +70,26 @@ Write `docs/vision.md` (a few paragraphs on what the system is for), then:
 | `/aiup` | Project state, installed AIUP version, commands |
 | `/aiup-layers [name...\|none]` | Show or select the layer plugins of this project (saved in `.pi/aiup.json`) |
 | `/aiup-mcp` | The `pi mcp add` commands for the optional documentation servers of the active layers |
+
+## Separation from pi
+
+| | `aiup` (@bss/aiup-agent) | an installed `pi` |
+|---|---|---|
+| Configuration, log-ins, sessions | `~/.aiup/agent` | `~/.pi/agent` |
+| Your own skills | `~/.aiup/agent/skills/<name>/SKILL.md` | `~/.pi/agent/skills` |
+| Extensions, prompts, themes | `~/.aiup/agent/extensions`, `prompts`, `themes` | `~/.pi/agent/...` |
+| Packages and MCP servers | `aiup install ...`, `aiup mcp add ...` | `pi install ...`, `pi mcp add ...` |
+| Cross-agent skills `~/.agents/skills` | excluded (see below) | loaded |
+
+- Log in once in each: `/login`.
+- Put a skill folder with a `SKILL.md` into `~/.aiup/agent/skills/` and it is available in `aiup` only (`/reload` in a running
+  session).
+- `AIUP_AGENT_DIR` moves the configuration elsewhere. Variables meant for pi (`PI_CODING_AGENT_DIR`,
+  `PI_CODING_AGENT_SESSION_DIR`, `PI_SELF_UPDATE_COMMAND`) do not affect `aiup`.
+- pi loads the cross-agent folder `~/.agents/skills` whatever its configuration directory is. The settings `aiup` creates
+  on its first start exclude it; remove that entry from `~/.aiup/agent/settings.json` to use those skills in `aiup` too.
+- Files that belong to a project are read by both, as by any agent: `AGENTS.md`, `.pi/settings.json`, `.pi/skills`,
+  `.agents/skills`, and `.pi/aiup.json`.
 
 ## How it works
 

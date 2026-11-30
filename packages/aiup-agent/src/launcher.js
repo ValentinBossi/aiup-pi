@@ -1,7 +1,7 @@
 // @ts-check
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { constants } from "node:os";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { constants, homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -40,6 +40,50 @@ export function buildPiArgs(args, aiupDir) {
 }
 
 /**
+ * The configuration directory of aiup: `AIUP_AGENT_DIR`, or `~/.aiup/agent`. It replaces pi's `~/.pi/agent`, so
+ * aiup and an installed pi never share settings, log-ins, sessions, packages, extensions, skills, or MCP servers.
+ * @param {NodeJS.ProcessEnv} env
+ * @param {string} [home]
+ * @returns {string}
+ */
+export function agentDir(env, home = homedir()) {
+	return env.AIUP_AGENT_DIR?.trim() || join(home, ".aiup", "agent");
+}
+
+/**
+ * The environment for the pi process. Variables a user set for their own pi must not leak into aiup.
+ * @param {NodeJS.ProcessEnv} env
+ * @param {string} version
+ * @param {string} [home]
+ * @returns {NodeJS.ProcessEnv}
+ */
+export function buildEnv(env, version, home = homedir()) {
+	const result = { ...env };
+	result.PI_CODING_AGENT_DIR = agentDir(env, home);
+	delete result.PI_CODING_AGENT_SESSION_DIR; // sessions then live in the aiup agent directory
+	result.PI_SELF_UPDATE_COMMAND = SELF_UPDATE_COMMAND; // `aiup update` updates aiup, not a global pi
+	result.AIUP_AGENT_VERSION = version;
+	return result;
+}
+
+/**
+ * Creates the aiup configuration directory on the first start. pi also loads the cross-agent skills folder
+ * `~/.agents/skills` whatever its configuration directory is; the initial settings exclude it so that skills
+ * installed for pi or other agents stay out of aiup. Users can remove the entry to share those skills.
+ * @param {string} dir
+ * @param {string} [home]
+ * @returns {boolean} whether the directory was created
+ */
+export function ensureAgentDir(dir, home = homedir()) {
+	const settings = join(dir, "settings.json");
+	if (existsSync(settings)) return false;
+	mkdirSync(join(dir, "skills"), { recursive: true }); // personal skills for aiup only
+	const sharedSkills = `!${join(home, ".agents", "skills").replaceAll("\\", "/")}/**`;
+	writeFileSync(settings, `${JSON.stringify({ skills: [sharedSkills] }, null, 2)}\n`);
+	return true;
+}
+
+/**
  * @param {string[]} args
  * @returns {Promise<number>}
  */
@@ -56,10 +100,8 @@ export async function run(args) {
 	const piBin = typeof pi.pkg.bin === "string" ? pi.pkg.bin : pi.pkg.bin?.pi;
 	if (!piBin) throw new Error("The installed pi package declares no pi binary.");
 
-	const env = { ...process.env };
-	// `aiup update` should update this distribution, not a separate global pi.
-	env.PI_SELF_UPDATE_COMMAND ??= SELF_UPDATE_COMMAND;
-	env.AIUP_AGENT_VERSION = self.version;
+	const env = buildEnv(process.env, self.version);
+	ensureAgentDir(/** @type {string} */ (env.PI_CODING_AGENT_DIR));
 
 	const child = spawn(process.execPath, [join(pi.dir, piBin), ...buildPiArgs(args, aiup.dir)], { stdio: "inherit", env });
 	for (const signal of /** @type {const} */ (["SIGINT", "SIGTERM", "SIGHUP"])) {

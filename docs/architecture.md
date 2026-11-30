@@ -27,6 +27,14 @@ extension. `PI_SELF_UPDATE_COMMAND` points `aiup update` at this package.
 The alternatives were rejected: the SDK (`createAgentSession`) would mean rebuilding the interactive UI, and a source
 fork of pi (`piConfig.name`) would mean maintaining a fork.
 
+### aiup is a separate app
+
+`aiup` sets `PI_CODING_AGENT_DIR` to `~/.aiup/agent` (or `AIUP_AGENT_DIR`), removes `PI_CODING_AGENT_SESSION_DIR`, and
+overrides `PI_SELF_UPDATE_COMMAND`. Everything pi keeps per user (settings, auth, sessions, packages, extensions,
+skills, prompts, themes, MCP servers, global `AGENTS.md`/`SYSTEM.md`) therefore lives apart from an installed pi, in
+both directions. The one user-level location pi reads outside its configuration directory, the cross-agent
+`~/.agents/skills`, is excluded by the settings created on the first start. Project files are deliberately shared.
+
 ### Vendored, unmodified upstream skills
 
 The AIUP skills are copied from a pinned commit of the AIUP Marketplace (`upstream.json`,
