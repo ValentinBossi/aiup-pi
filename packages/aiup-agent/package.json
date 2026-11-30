@@ -1,0 +1,41 @@
+{
+  "name": "@bss/aiup-agent",
+  "version": "0.1.0",
+  "description": "The AI Unified Process agent: the pi coding agent with AIUP built in. Install it and run `aiup`.",
+  "keywords": [
+    "aiup",
+    "ai-unified-process",
+    "pi",
+    "pi-coding-agent",
+    "coding-agent",
+    "cli",
+    "use-cases",
+    "requirements"
+  ],
+  "license": "Apache-2.0",
+  "author": "Valentin Bossi",
+  "type": "module",
+  "bin": {
+    "aiup": "bin/aiup.js",
+    "aiup-agent": "bin/aiup.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "dependencies": {
+    "@bss/pi-aiup": "0.1.0",
+    "@earendil-works/pi-coding-agent": "^1.7.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

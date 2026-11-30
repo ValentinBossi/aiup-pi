@@ -1,0 +1,22 @@
+aiup-pi — AI Unified Process for the pi coding agent
+Copyright 2026 Valentin Bossi and the aiup-pi contributors
+
+This product is a community project. It is not the official AI Unified
+Process and is not endorsed by Simon Martinelli or Martinelli LLC.
+
+This product includes and is derived from the AI Unified Process
+Marketplace by Simon Martinelli (https://github.com/AI-Unified-Process/marketplace),
+licensed under the Apache License, Version 2.0. The vendored files are in
+packages/pi-aiup/aiup/ together with their original LICENSE and NOTICE files,
+which apply to them unchanged:
+
+    AI Unified Process Marketplace
+    Copyright 2025-2026 Simon Martinelli, Martinelli LLC,
+    and the AI Unified Process contributors
+    https://unifiedprocess.ai
+
+"AI Unified Process" and the unifiedprocess.ai name identify the original
+work and are used here only to describe the origin of this product.
+
+This product runs on pi (https://github.com/earendil-works/pi), which is
+installed as a separate dependency under its own MIT license.

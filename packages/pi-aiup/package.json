@@ -1,0 +1,45 @@
+{
+  "name": "@bss/pi-aiup",
+  "version": "0.1.0",
+  "description": "AI Unified Process (AIUP) for the pi coding agent: the AIUP skills, slash commands, project status, and host adaptation as a pi package",
+  "keywords": [
+    "pi-package",
+    "pi",
+    "pi-coding-agent",
+    "aiup",
+    "ai-unified-process",
+    "agent-skills",
+    "use-cases",
+    "requirements",
+    "specification-driven-development"
+  ],
+  "license": "Apache-2.0",
+  "author": "Valentin Bossi",
+  "type": "module",
+  "files": [
+    "extensions",
+    "aiup",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "pi": {
+    "extensions": [
+      "./extensions/aiup/index.ts"
+    ],
+    "skills": [
+      "./aiup/aiup-core/skills"
+    ]
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

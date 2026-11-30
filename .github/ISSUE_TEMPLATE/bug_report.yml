@@ -1,0 +1,36 @@
+name: Bug report
+description: Something in aiup-pi does not work as described
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. aiup in a project with ...
+        2. /use-case-spec UC-001
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Output of `aiup --version` (or the @bss/pi-aiup version)
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: OS, Node.js version, model
+      placeholder: Windows 11, Node 22.19, claude-sonnet-...
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant output
+      render: text

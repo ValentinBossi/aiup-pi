@@ -1,0 +1,36 @@
+{
+  "name": "aiup-pi-monorepo",
+  "private": true,
+  "description": "AI Unified Process for the pi coding agent",
+  "license": "Apache-2.0",
+  "type": "module",
+  "workspaces": [
+    "packages/pi-aiup",
+    "packages/aiup-agent"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "check": "npm run lint && npm run typecheck && npm test",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "sync": "node scripts/sync-aiup.mjs",
+    "sync:check": "node scripts/sync-aiup.mjs --check",
+    "pack:dry": "npm pack --dry-run -w @bss/pi-aiup -w @bss/aiup-agent",
+    "changeset": "changeset",
+    "version-packages": "changeset version && npm install --package-lock-only",
+    "release": "changeset publish"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.9",
+    "@changesets/cli": "^2.29.0",
+    "@earendil-works/pi-coding-agent": "^1.7.0",
+    "@types/node": "^22.15.0",
+    "typebox": "*",
+    "typescript": "^5.9.0",
+    "vitest": "^4.1.12"
+  }
+}

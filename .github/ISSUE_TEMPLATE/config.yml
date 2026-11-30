@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or problem with an AIUP skill itself
+    url: https://github.com/AI-Unified-Process/marketplace/issues
+    about: The skills' instructions, templates, and scripts are maintained upstream in the AI Unified Process Marketplace.
+  - name: Problem with pi itself
+    url: https://github.com/earendil-works/pi/issues
+    about: Bugs in the pi coding agent that also occur without aiup-pi.
