@@ -27,7 +27,7 @@ jobs:
           npm run sync -- --ref "${{ inputs.ref || 'main' }}"
           echo "commit=$(node -p "require('./upstream.json').ref.slice(0, 7)")" >> "$GITHUB_OUTPUT"
           echo "core=$(node -p "require('./packages/pi-aiup/aiup/upstream.lock.json').plugins['aiup-core']")" >> "$GITHUB_OUTPUT"
-      - uses: peter-evans/create-pull-request@v7
+      - uses: peter-evans/create-pull-request@v8
         with:
           branch: upstream-sync
           title: "Sync AI Unified Process (aiup-core ${{ steps.sync.outputs.core }}, ${{ steps.sync.outputs.commit }})"
