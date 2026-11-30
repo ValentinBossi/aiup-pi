@@ -15,6 +15,15 @@
   ],
   "license": "Apache-2.0",
   "author": "Valentin Bossi",
+  "homepage": "https://github.com/ValentinBossi/aiup-pi/tree/main/packages/pi-aiup#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ValentinBossi/aiup-pi.git",
+    "directory": "packages/pi-aiup"
+  },
+  "bugs": {
+    "url": "https://github.com/ValentinBossi/aiup-pi/issues"
+  },
   "type": "module",
   "files": [
     "extensions",

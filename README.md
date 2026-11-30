@@ -1,5 +1,9 @@
 # aiup-pi
 
+[![CI](https://github.com/ValentinBossi/aiup-pi/actions/workflows/ci.yml/badge.svg)](https://github.com/ValentinBossi/aiup-pi/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@bss/aiup-agent)](https://www.npmjs.com/package/@bss/aiup-agent)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
 **The [AI Unified Process](https://unifiedprocess.ai) for the [pi](https://github.com/earendil-works/pi) coding agent.**
 
 aiup-pi turns pi into an AI Unified Process expert: a specification-first, use-case-driven agent that takes a

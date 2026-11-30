@@ -29,7 +29,7 @@ GitHub.
    npm publish -w @bss/aiup-agent --provenance=false
    ```
 
-3. On npmjs.com, for each package: Settings → Trusted publishing → GitHub Actions, repository `<owner>/aiup-pi`,
+3. On npmjs.com, for each package: Settings → Trusted publishing → GitHub Actions, repository `ValentinBossi/aiup-pi`,
    workflow `release.yml`.
 4. In the GitHub repository: Settings → Actions → General → allow GitHub Actions to create pull requests (used by the
    release and the upstream sync workflows).

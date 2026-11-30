@@ -12,7 +12,7 @@ Thank you for helping. Please open an issue before larger changes so we can agre
 ## Setup
 
 ```bash
-git clone https://github.com/<owner>/aiup-pi.git
+git clone https://github.com/ValentinBossi/aiup-pi.git
 cd aiup-pi
 npm install
 npm run check
