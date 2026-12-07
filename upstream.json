@@ -1,7 +1,7 @@
 {
   "$comment": "Pinned upstream AI Unified Process marketplace. Update with: npm run sync -- --ref <commit-or-tag>",
   "repository": "https://github.com/AI-Unified-Process/marketplace.git",
-  "ref": "2c384741d398d99390aa4caa3c9d7289f1f56be1",
+  "ref": "7b5a71f8053a2b308120bd978aa801435c47d5da",
   "core": "aiup-core",
   "layers": [
     "aiup-flyway",

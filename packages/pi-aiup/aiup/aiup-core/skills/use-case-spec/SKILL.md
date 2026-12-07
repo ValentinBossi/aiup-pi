@@ -75,7 +75,7 @@ success postconditions paired with failure postconditions written as minimum gua
 containing this SKILL.md, not to the project root.
 
 The normative definition of the format — including the German variant and the
-tolerances of the AI Unified Process Studio structured editor — is
+accepted alternative forms and extensions — is
 [references/format-spec.md](references/format-spec.md); what goes into the Overview lines and the failure
 postconditions is in [references/overview-and-postconditions.md](references/overview-and-postconditions.md). A machine check of both
 the structure and the rules of this skill is bundled as
@@ -191,8 +191,8 @@ in the implementation, not the specification.
     ```
 
     Fix every reported problem and re-run until it exits cleanly. Errors mean the
-    Studio structured editor cannot read the file; warnings mean a rule of this
-    skill is violated — e.g. an implementation term in a step, which "Step writing guidelines" shows how to rewrite.
+    file violates the structural grammar; warnings identify skill-contract violations
+    or noncanonical forms — e.g. an implementation term in a step, which "Step writing guidelines" shows how to rewrite.
     When you wrote to `docs/open_questions.md`, check it as section "Checking the File" of `/open-questions` says
     (`spec_lint.py --questions`) and fix every finding on a section you wrote.
 15. Mark todo complete.
@@ -205,3 +205,19 @@ in the implementation, not the specification.
     `/spec-review UC-XXX` for each of them (or `/spec-review` for the whole project after writing all
     use cases) before a use case moves to `Reviewed`. Do not run it yourself and do not restate its
     checklist here — one review, in one place.
+17. **Suggest a status after a change.** When you changed a use case that was already at `Reviewed` or later, its
+    status no longer holds for the new text. This skill is the only one that changes a specification, so the
+    suggestion belongs here. Name the `**Status:**` line and the value you suggest, in the language of the document;
+    the user sets it, you do not:
+
+    | Status before    | The change alters a step, flow, rule, condition, or actor                                  |
+    |------------------|--------------------------------------------------------------------------------------------|
+    | `Reviewed`       | `Draft`, and `/spec-review UC-XXX`; `Reviewed` anew once it says ready                     |
+    | `Approved`       | `Draft`, and `/spec-review UC-XXX`; the product owner approves the new text again          |
+    | `Implemented`, `Tested`, `Done` | `Approved`, when the product owner approved the change; then `/use-case-implement UC-XXX` and `/use-case-test UC-XXX` for it (with a combined stack plugin, its `/implement` and test skills), and `/use-case-coverage UC-XXX` suggests the status again. Otherwise `Draft`, as above. A `Done` use case needs a new acceptance |
+
+    A change of wording alone keeps the status: say that `/spec-review` will report `SPEC_CHANGED_AFTER_STATUS`, naming
+    the changed elements, until the review (at `Reviewed`) confirms it, or (later) the user judges it wording only or a
+    coverage audit of the changed units confirms it, and the user accepts the state with
+    `spec_lint.py --update-baseline`. Remind the user to commit the status they set: that commit is what the check
+    compares with.

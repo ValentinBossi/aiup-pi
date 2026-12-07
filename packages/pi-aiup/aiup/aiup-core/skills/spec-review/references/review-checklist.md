@@ -10,6 +10,16 @@ The checks below need understanding, so `spec_lint.py` cannot make them. Each on
 how to tell a finding from a false alarm. Severity is `warning` when the defect will make the implementation or the
 tests wrong, and `info` when it only makes the specification harder to read or maintain. Never `error`.
 
+## What to Read
+
+Read the documents in scope, plus what they depend on: the use cases a rule or a test case refers to,
+`requirements.md`, `entity_model.md` (with the module files under `entity_model/` it links), `glossary.md`,
+`use_cases.puml` (or the module diagram), and the `Open` and `Answered` questions of `open_questions.md` and the ADRs
+(`ADR-*.md` under a `decisions/`, `adr/`, or `adrs/` folder) when present. For a single use case, also read the
+business rules of the other use cases, because contradictions and duplicates live across files. An ambiguity an open
+question already asks is no new finding; name the question instead. Skip a check whose finding the lint already
+reported for the same element.
+
 ## 1. Contradictions
 
 **Where:** business rules across all use cases; rules against the Main Success Scenario and alternative flows of
@@ -187,17 +197,23 @@ diagram belongs to `/use-case-diagram`.
 **Where:** the `**Requirements:**` line of each use case against the `NFR-*` and `C-*` rows of `requirements.md`.
 
 The lint checks that every listed id exists and that every FR is covered; it cannot tell whether a use case forgot a
-quality attribute or a constraint that applies to it. Compare by topic: a response-time NFR for searches and a use
-case whose main step is a search; a data-protection NFR and a use case that records personal data; a constraint that
-names an external system and the use case that calls it. Report an NFR or a constraint that clearly applies but is
-not listed, and name the id.
+quality attribute or a constraint that applies to it. Compare by topic: a maximum-length NFR for comments and a use
+case whose main step writes a comment; a data-protection NFR and a use case that records personal data; a constraint that
+names an external system and the use case that calls it. Report an NFR or a constraint that sets a limit inside
+this use case a test of it could check but is not listed, and name the id.
+
+Report the opposite too: a listed NFR or constraint that states a system-wide quality no test of this use case can
+observe (availability, uptime, scalability, any performance requirement — a response time, a throughput, a number of
+concurrent users, also one that names this use case's screen —, transport encryption, the hosting platform). It belongs to no single use case: an architecture decision realizes it and a system-level test verifies
+it, and on the `**Requirements:**` line it only leaves the use case's coverage partial. Recommend removing the id;
+the coverage then lists it as system-wide, with the ADRs that link it. Severity `info`.
 
 This is also where UI, API, and technical detail that a use case must respect belongs: a use case does not describe
 it in its steps (see §3) but references the NFR or constraint that states it. Report detail in a step that should
 be an NFR or a constraint instead.
 
 Skip this check when there is no `requirements.md` or it has no NFRs and constraints. Severity: `info`, `warning`
-when the missing NFR or constraint sets a limit a test would check (a response time, a maximum, a mandatory system).
+when the missing NFR or constraint sets a limit a test would check (a maximum, a required role, a mandatory system).
 
 ## 11. Architecture decisions
 

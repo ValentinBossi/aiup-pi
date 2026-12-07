@@ -67,15 +67,19 @@ that the overview's packages, the module folders, and the place of every
 specification agree.
 
 The per-file structure checks and the BPMN activity parsing are not copied
-here: the linter imports validate_use_case.py and bpmn_paths.py from the
-sibling use-case-spec and test-case skill folders (a host may prefix the
-folder names, e.g. tessl__use-case-spec). When a sibling is not installed,
+here: the linter imports validate_use_case.py and bpmn_paths.py from fixed
+paths in the sibling use-case-spec and test-case skill folders, with this
+folder's host prefix (e.g. tessl__use-case-spec next to tessl__spec-review). When a sibling is not installed,
 its checks are skipped and an INFO finding says so.
 
 With Git history, a use case at Reviewed, or at Implemented or later, is
 compared with the commit that set its status: when it or a requirement it
-links says something else now, SPEC_CHANGED_AFTER_STATUS warns. Without
-history nothing is reported.
+links says something else now, SPEC_CHANGED_AFTER_STATUS warns. It names
+the change element by element (Step 3, A2 new, BR-001, a requirement link,
+a requirement's text in the catalog) and, at Implemented or later, the
+units of the coverage audit the change reaches, or the whole use case when
+steps were renumbered or the Goal, Trigger, actors, or a functional
+requirement changed. Without history nothing is reported.
 
 A baseline file (default <docs>/.spec-lint-baseline.json, written with
 --update-baseline) suppresses accepted findings, so a brownfield project can
@@ -91,7 +95,8 @@ Markdown tables (or JSON with --format json), followed by the requirement
 coverage: how many active requirements are linked to a use case, have every
 such use case in a test case, and are Verified by their use cases' status,
 with the ids that stop at each stage. An Obsolete test case does not count,
-and an NFR or constraint no use case links is listed as system-wide. It reads
+and an NFR or constraint no use case links is listed as system-wide, with
+the ADRs that link it ("no ADR" when none does). It reads
 docs/ only; whether code and
 tests realize the use cases is /use-case-coverage (layer plugins) or
 /coverage-check (the deprecated aiup-vaadin-jooq and aiup-angular-jpa).
@@ -259,6 +264,17 @@ OBSOLETE = ("obsolete", "obsolet")
 INACTIVE_REQUIREMENT = ("rejected", "deferred", "abgelehnt", "zurückgestellt")
 MAIN_HEADINGS = ("## Main Success Scenario", "## Hauptablauf")
 FLOWS_HEADINGS = ("## Alternative Flows", "## Alternativabläufe")
+PRE_HEADINGS = ("## Preconditions", "## Vorbedingungen")
+POST_HEADINGS = ("## Postconditions", "## Nachbedingungen")
+SUCCESS_HEADINGS = ("### Success Postconditions", "### Erfolgsfall")
+FAILURE_HEADINGS = ("### Failure Postconditions", "### Fehlerfall")
+FLOW_TRIGGER_FIELDS = ("**Trigger:**", "**Auslöser:**")
+FIELD_LABEL = re.compile(r"^\*\*([^*]+?):\*\*")
+STEP_REFERENCE = re.compile(r"\((?:steps?|Schritte?)\s+([^)]*)\)",
+                            re.IGNORECASE)
+# The units of the coverage audit a change can be narrowed to.
+AUDIT_UNIT = re.compile(r"^(?:Step \d+|A\d+|BR-[A-Za-z0-9_-]+|Pre-\d+"
+                        r"|Post-[SF]-\d+|NFR-[A-Za-z0-9_-]+|C-[A-Za-z0-9_-]+)$")
 OQ_NAME = "open_questions.md"
 OQ_STATUSES = ("Open", "Answered", "Resolved", "Withdrawn")
 OQ_ACTIVE = ("Open", "Answered")
@@ -327,13 +343,17 @@ WEAK_PATTERNS = [(word, word_pattern(word)) for word in WEAK_WORDS]
 
 
 class Finding:
-    def __init__(self, severity, code, path, line, element, message):
+    def __init__(self, severity, code, path, line, element, message,
+                 details=None):
         self.severity = severity
         self.code = code
         self.path = path
         self.line = line
         self.element = element or ""
         self.message = message
+        # Structured data for --next and the JSON output; not part of the
+        # fingerprint, which the message already decides.
+        self.details = details
 
     def fingerprint(self, docs):
         rel = os.path.relpath(self.path, docs).replace(os.sep, "/")
@@ -342,30 +362,49 @@ class Finding:
         return hashlib.sha1(text.encode("utf-8")).hexdigest()
 
     def as_dict(self):
-        return {"severity": self.severity, "code": self.code,
-                "path": self.path, "line": self.line,
-                "element": self.element, "message": self.message}
+        result = {"severity": self.severity, "code": self.code,
+                  "path": self.path, "line": self.line,
+                  "element": self.element, "message": self.message}
+        if self.details is not None:
+            result["details"] = self.details
+        return result
 
 
 # ---------------------------------------------------------------------------
 # Sibling skill scripts
 # ---------------------------------------------------------------------------
 
-def load_sibling(pattern, module_name):
-    """Import a script of a sibling skill folder, or return None."""
+OWN_SKILL = "spec-review"
+
+
+def load_sibling(skill, script, module_name):
+    """Import one script of a sibling skill folder, or return None.
+
+    The path is fixed, never searched for: <skills folder>/<prefix><skill>/
+    scripts/<script>, where <prefix> is the host prefix of this skill's own
+    folder (tessl__ for tessl__spec-review, empty otherwise). Nothing else is
+    loaded. A sibling that is installed but fails to import is reported on
+    stderr and treated as missing, so a broken sibling cannot break the
+    linter without a trace.
+    """
     skill_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    skills_root = os.path.dirname(skill_dir)
+    own = os.path.basename(skill_dir)
+    prefix = own[:-len(OWN_SKILL)] if own.endswith(OWN_SKILL) else ""
+    path = os.path.join(os.path.dirname(skill_dir), prefix + skill, "scripts",
+                        script)
+    if not os.path.isfile(path):
+        return None
     # never leave __pycache__ folders in another skill's installed folder
     sys.dont_write_bytecode = True
-    for path in sorted(glob.glob(os.path.join(skills_root, pattern))):
-        spec = importlib.util.spec_from_file_location(module_name, path)
-        module = importlib.util.module_from_spec(spec)
-        try:
-            spec.loader.exec_module(module)
-        except Exception:  # a broken sibling must not break the linter
-            continue
-        return module
-    return None
+    spec = importlib.util.spec_from_file_location(module_name, path)
+    module = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(module)
+    except Exception as error:  # noqa: BLE001 - reported, then skipped
+        print(own + ": cannot import " + path + ": " + str(error),
+              file=sys.stderr)
+        return None
+    return module
 
 
 # ---------------------------------------------------------------------------
@@ -581,9 +620,10 @@ class Project:
                                      docs, "**", folder, "*.md"),
                                      recursive=True)})
 
-    def add(self, severity, code, path, line, element, message):
+    def add(self, severity, code, path, line, element, message,
+            details=None):
         self.findings.append(Finding(severity, code, path, line, element,
-                                     message))
+                                     message, details))
 
 
 # ---------------------------------------------------------------------------
@@ -1909,6 +1949,128 @@ def status_set_at(docs, rel, status):
     return found
 
 
+def spec_elements(lines):
+    """{key: [lines]} of a use case, in order, keyed like the units of the
+    coverage audit: Step n, A<n>, BR-XXX, Pre-n, Post-S-n, Post-F-n. An
+    Overview field is keyed by its label, any other text by its heading.
+    The lines are those specification_text compares."""
+    elements = {}
+    section = sub = None
+    key = "Title"
+    bullets = 0
+    for line in specification_text(lines):
+        stripped = line.strip()
+        indented = line[:1].isspace()
+        if line.startswith("# "):
+            key = "Title"
+        elif line.startswith("## "):
+            section, sub, bullets = stripped, None, 0
+            key = stripped[3:].strip()
+        elif line.startswith("### "):
+            sub, bullets = stripped, 0
+            flow = FLOW_HEADING.match(line) if section in FLOWS_HEADINGS \
+                else None
+            rule = RULE_HEADING.match(line) if section in RULES_HEADINGS \
+                else None
+            key = flow.group(1) if flow else rule.group(1) if rule \
+                else stripped[4:].strip()
+        elif section in MAIN_HEADINGS:
+            match = STEP_LINE.match(line)
+            if match:
+                key = "Step " + match.group(1)
+        elif section in PRE_HEADINGS + POST_HEADINGS:
+            prefix = "Pre-" if section in PRE_HEADINGS \
+                else "Post-S-" if sub in SUCCESS_HEADINGS \
+                else "Post-F-" if sub in FAILURE_HEADINGS else None
+            if prefix and not indented:
+                bullets += 1
+                key = prefix + str(bullets)
+        elif section in FLOWS_HEADINGS + RULES_HEADINGS:
+            pass
+        else:
+            match = FIELD_LABEL.match(line)
+            if match:
+                key = match.group(1).strip()
+        elements.setdefault(key, []).append(line)
+    return elements
+
+
+def flow_steps(lines):
+    """{flow id: {step numbers its trigger names}} of a use case."""
+    steps = {}
+    for key, text in spec_elements(lines).items():
+        if not FLOW_HEADING.match("### " + key):
+            continue
+        for line in text:
+            if field_value(line.strip(), FLOW_TRIGGER_FIELDS) is None:
+                continue
+            for group in STEP_REFERENCE.findall(line):
+                steps.setdefault(key, set()).update(
+                    re.findall(r"\d+", group))
+    return steps
+
+
+def changed_elements(then, now, then_rids, now_rids, rewritten):
+    """What changed in a use case since its status was set, and what an
+    audit of the change covers.
+
+    then and now are the lines of the use case, then_rids and now_rids the
+    ids its Requirements line links, rewritten the linked ids whose text in
+    the catalog changed. Returns (parts, scope): parts name every change
+    ('Step 3', 'A2 new', 'BR-004 removed', 'requirement link +NFR-004',
+    'FR-001 in the catalog'); scope lists the audit units the change
+    reaches, or is None when it reaches the whole use case: a step added
+    or removed (the steps after it are renumbered), a Goal, Trigger, or
+    actor, a functional requirement (the steps realize it), a removed pre-
+    or postcondition (the ones after it move up). A changed step brings the
+    alternative flows that branch from it."""
+    before, after = spec_elements(then), spec_elements(now)
+    labels = {label.strip("*:") for label in REQUIREMENTS_FIELDS}
+    parts, scope, broad = [], [], False
+
+    def reach(unit):
+        if unit not in scope:
+            scope.append(unit)
+
+    keys = list(after) + [k for k in before if k not in after]
+    steps_moved = {k for k in before if k.startswith("Step ")} \
+        != {k for k in after if k.startswith("Step ")}
+    for key in keys:
+        if key in labels or before.get(key) == after.get(key):
+            continue
+        unit = bool(AUDIT_UNIT.match(key))
+        if key not in before:
+            parts.append(key + " new")
+        elif key not in after:
+            parts.append(key + " removed")
+        else:
+            parts.append(key)
+        if not unit or key.startswith("Step ") and steps_moved \
+                or key.startswith(("Pre-", "Post-")) and key not in after:
+            broad = True
+        else:
+            reach(key)
+    if not steps_moved:
+        branches = flow_steps(now)
+        for unit in list(scope):
+            if unit.startswith("Step "):
+                for flow in sorted(branches):
+                    if unit[5:] in branches[flow]:
+                        reach(flow)
+    added = sorted(set(now_rids) - set(then_rids))
+    removed = sorted(set(then_rids) - set(now_rids))
+    if added or removed:
+        parts.append("requirement link " + " ".join(
+            ["+" + rid for rid in added] + ["-" + rid for rid in removed]))
+    for rid in added + sorted(rewritten):
+        if rid.startswith("FR-"):
+            broad = True
+        else:
+            reach(rid)
+    parts += [rid + " in the catalog" for rid in sorted(rewritten)]
+    return parts, None if broad else scope
+
+
 def check_changed_after_status(project, specs):
     """A use case at Reviewed still says what was reviewed, and one at
     Implemented or later what was built.
@@ -1920,8 +2082,11 @@ def check_changed_after_status(project, specs):
     history: without it, or in a shallow clone that ends after the status was
     set, the check finds nothing.
 
-    The message carries a digest of the current text: a baseline entry
-    accepts this very state, and the next change is reported again.
+    The message names what changed, element by element, and for a use case
+    at Implemented or later the units an audit of the change covers (#83);
+    the details carry both for --next. The message also carries a digest of
+    the current text: a baseline entry accepts this very state, and the next
+    change is reported again.
     """
     built = {uid: spec for uid, spec in specs.items() if status_of(
         spec.status, UC_STATUS) in ("Reviewed", "Implemented", "Tested",
@@ -1946,26 +2111,34 @@ def check_changed_after_status(project, specs):
         if then is None:
             continue
         lines = then.splitlines()
-        changed = []
-        text = specification_text(spec.lines)
-        if specification_text(lines) != text:
-            changed.append("the specification")
         before = catalog_at(commit)
         rids = sorted({rid for _, rid in spec.requirements})
-        changed += [rid for rid in rids if rid in before and rid in current
-                    and before[rid] != current[rid]]
-        if not changed:
+        then_rids = sorted({rid for _, rid in Spec(rel, lines).requirements})
+        rewritten = [rid for rid in rids if rid in then_rids and rid in before
+                     and rid in current and before[rid] != current[rid]]
+        parts, scope = changed_elements(lines, spec.lines, then_rids, rids,
+                                        rewritten)
+        if not parts:
             continue
+        reviewed = status_of(spec.status, UC_STATUS) == "Reviewed"
+        if reviewed:
+            action = "run the spec review again"
+        elif scope is None:
+            action = "run the coverage audit again"
+        elif scope:
+            action = "audit " + ", ".join(scope) + " again"
+        else:
+            action = "no unit to audit"
         state = "\n".join(specification_text(spec.lines, False)
                           + [current.get(rid, "") for rid in rids])
         project.add(WARN, "SPEC_CHANGED_AFTER_STATUS", spec.path,
                     spec.status_line, uid, uid + " is " + spec.status
-                    + ", but " + ", ".join(changed) + " changed after that "
-                    "status was set in " + commit[:7] + "; run " + (
-                        "the spec review" if status_of(spec.status, UC_STATUS)
-                        == "Reviewed" else "the coverage audit")
-                    + " again (state " + hashlib.sha1(
-                        state.encode("utf-8")).hexdigest()[:8] + ")")
+                    + ", but it changed after that status was set in "
+                    + commit[:7] + " (" + "; ".join(parts) + "); " + action
+                    + " (state " + hashlib.sha1(
+                        state.encode("utf-8")).hexdigest()[:8] + ")",
+                    {"commit": commit[:7], "changes": parts,
+                     "scope": None if reviewed else scope})
 
 
 def lint(docs, validator, bpmn):
@@ -2079,16 +2252,17 @@ def trace(docs):
     for uid, spec in specs.items():
         if not spec.requirements:
             rows.append(row(None, uid))
+    adrs = read_adrs(project)
     decisions = [{"id": adr["id"], "path": doc_path(project, adr["path"]),
                   "title": adr["title"], "status": adr["status"],
                   "requirements": [rid for _, rid in adr["requirements"]],
                   "superseded_by": [aid for _, aid in adr["superseded_by"]]}
-                 for adr in read_adrs(project)]
+                 for adr in adrs]
     return {"requirements": rows, "test_cases": test_cases,
             "open_questions": trace_open_questions(project, ucs_by_req),
             "decisions": decisions,
             "coverage": coverage(requirements, specs, ucs_by_req,
-                                 tcs_by_uc),
+                                 tcs_by_uc, adrs),
             "counts": {"requirements": len(requirements),
                        "use_cases": len(specs),
                        "test_cases": len(test_cases),
@@ -2125,7 +2299,7 @@ COVERAGE_STAGES = ("Linked to a use case", "Every use case in a test case",
                    "Verified")
 
 
-def coverage(requirements, specs, ucs_by_req, tcs_by_uc):
+def coverage(requirements, specs, ucs_by_req, tcs_by_uc, adrs=()):
     """How far each active requirement of the catalog has come.
 
     The stages are cumulative: linked by an active use case, every such use
@@ -2134,7 +2308,10 @@ def coverage(requirements, specs, ucs_by_req, tcs_by_uc):
     stops at the first stage it has not reached (None when it reached all).
     Deferred and Rejected requirements are out of scope and only listed. So
     is an NFR or constraint no active use case links: it may rightly apply
-    to the whole system, and no use case can ever verify it.
+    to the whole system, and no use case can ever verify it. An architecture
+    decision realizes it instead, so each system-wide one carries the ADRs
+    that link it and are not Superseded, Deprecated, or Rejected (an empty
+    list: nothing decides or realizes it yet).
     """
     stops, excluded, system_wide = {}, [], []
     for rid, (_, status, _) in requirements.items():
@@ -2151,17 +2328,36 @@ def coverage(requirements, specs, ucs_by_req, tcs_by_uc):
                   derived_status(ucs) == "Verified")
         stops[rid] = next((stage for stage, ok in zip(COVERAGE_STAGES, checks)
                            if not ok), None)
-    return summarize_coverage(stops, excluded, system_wide)
+    decided_by = {rid: sorted({adr["id"] for adr in adrs
+                               if adr["status"] not in ADR_INACTIVE
+                               and rid in {r for _, r in adr["requirements"]}})
+                  for rid in system_wide}
+    return summarize_coverage(stops, excluded, system_wide, decided_by)
 
 
-def summarize_coverage(stops, excluded, system_wide):
+def summarize_coverage(stops, excluded, system_wide, decided_by=None):
+    decided_by = decided_by or {}
     stages, reached = [], len(stops)
     for stage in COVERAGE_STAGES:
         gaps = [rid for rid, stop in stops.items() if stop == stage]
         reached -= len(gaps)
         stages.append({"stage": stage, "reached": reached, "stopped": gaps})
     return {"active": len(stops), "excluded": excluded,
-            "system_wide": system_wide, "stages": stages, "stops": stops}
+            "system_wide": system_wide,
+            "system_wide_decisions": {rid: decided_by.get(rid, [])
+                                      for rid in system_wide},
+            "stages": stages, "stops": stops}
+
+
+def system_wide_note(cov):
+    """' System-wide (no use case links them): NFR-001 (ADR-001), C-001 (no
+    ADR).' — each with the ADRs that realize it, or '' when there is none."""
+    if not cov["system_wide"]:
+        return ""
+    decisions = cov.get("system_wide_decisions", {})
+    return " System-wide (no use case links them): " + ", ".join(
+        rid + " (" + (", ".join(decisions.get(rid) or []) or "no ADR") + ")"
+        for rid in cov["system_wide"]) + "."
 
 
 def filter_trace(matrix, only):
@@ -2184,7 +2380,8 @@ def filter_trace(matrix, only):
                 {rid: stop for rid, stop in cov["stops"].items()
                  if rid in kept},
                 [rid for rid in cov["excluded"] if rid in kept],
-                [rid for rid in cov["system_wide"] if rid in kept])}
+                [rid for rid in cov["system_wide"] if rid in kept],
+                cov["system_wide_decisions"])}
 
 
 def markdown_table(header, rows):
@@ -2244,9 +2441,7 @@ def render_trace(matrix):
         if cov["excluded"]:
             lines[-1] += " Out of scope (Deferred, Rejected): " \
                 + ", ".join(cov["excluded"]) + "."
-        if cov["system_wide"]:
-            lines[-1] += " System-wide (no use case links them): " \
-                + ", ".join(cov["system_wide"]) + "."
+        lines[-1] += system_wide_note(cov)
         lines.append("")
         lines += markdown_table(
             ["Stage", "Reached", "Missing"],
@@ -2596,6 +2791,31 @@ def done_at(docs, tag):
     return done
 
 
+def uncommitted_statuses(docs, specs):
+    """The ids of the use cases whose status differs from the last commit.
+
+    The commit that sets a status is the reference SPEC_CHANGED_AFTER_STATUS
+    compares with; a status set but not committed has none yet. A file the
+    last commit does not hold counts unless it is still Draft: a new draft
+    is ordinary work, not a status someone set."""
+    if git_output(docs, "rev-parse", "--git-dir") is None:
+        return []
+    has_head = git_output(docs, "rev-parse", "--verify", "-q", "HEAD")
+    found = []
+    for uid, spec in sorted(specs.items()):
+        now = status_of(spec.status, UC_STATUS)
+        rel = os.path.relpath(spec.path, docs).replace(os.sep, "/")
+        text = git_output(docs, "show", "HEAD:./" + rel) if has_head \
+            else None
+        if text is None:
+            if now and now != "Draft":
+                found.append(uid)
+        elif status_of(Spec(rel, text.splitlines()).status,
+                       UC_STATUS) != now:
+            found.append(uid)
+    return found
+
+
 # From harmless to worst: what /next offers /user-guide for comes last.
 GUIDE_STATES = ("unchanged", "edited", "no-spec", "unstamped", "spec-changed",
                 "edited+spec-changed")
@@ -2699,10 +2919,20 @@ def next_step(docs, validator, bpmn, anchors, plugin=None, baseline=None):
 
     # Construction gates: blocking questions, then the lint.
     blocking = []
+    settled = []
     for question in read_open_questions(project):
         if oq_status(question) in OQ_ACTIVE and normalize(oq_value(
                 question, "Blocking")) in ("yes", "ja"):
             blocking.append(question)
+        elif oq_status(question) == "Answered":
+            settled.append(question)
+
+    def owner_of(question):
+        element = oq_value(question, "Element")
+        match = ELEMENT_UC.match(element)
+        return ("/use-case-spec " + match.group(1) if match
+                else "/entity-model" if ELEMENT_ENTITY.match(element)
+                else "/requirements")
     open_ones = [q for q in blocking if oq_status(q) == "Open"]
     if open_ones:
         q = open_ones[0]
@@ -2713,14 +2943,10 @@ def next_step(docs, validator, bpmn, anchors, plugin=None, baseline=None):
     answered = [q for q in blocking if oq_status(q) == "Answered"]
     if answered:
         q = answered[0]
-        element = oq_value(q, "Element")
-        match = ELEMENT_UC.match(element)
-        owner = ("/use-case-spec " + match.group(1) if match
-                 else "/entity-model" if ELEMENT_ENTITY.match(element)
-                 else "/requirements")
-        add("Construction", owner, [x["id"] for x in answered],
-            "blocking question " + q["id"] + " (" + element + ") is "
-            "answered, but the answer is not in the specification yet")
+        add("Construction", owner_of(q), [x["id"] for x in answered],
+            "blocking question " + q["id"] + " (" + oq_value(q, "Element")
+            + ") is answered, but the answer is not in the specification "
+            "yet")
     errors = [f for f in findings if f.severity == ERROR
               and f.code not in ("SPEC_MISSING", "OQ_BLOCKING")]
     if errors:
@@ -2728,22 +2954,63 @@ def next_step(docs, validator, bpmn, anchors, plugin=None, baseline=None):
             "the spec lint reports %d error(s), first %s at %s:%d"
             % (len(errors), errors[0].code, doc_path(project, errors[0].path),
                errors[0].line))
+    # A non-blocking answer, such as a reading /use-case-implement built:
+    # the code follows it, the specification not yet (OQ_UNRESOLVED), and
+    # the tests take the specification as their oracle. One step for the
+    # owner of the first such question, with all of that owner's questions.
+    if settled:
+        owner = owner_of(settled[0])
+        same = [x for x in settled if owner_of(x) == owner]
+        q = same[0]
+        add("Construction", owner, [x["id"] for x in same],
+            "question " + q["id"] + " (" + oq_value(q, "Element") + ") is "
+            "answered, but the answer is not in the specification yet")
 
     # Construction progress: the use case closest to Done first. Layer
     # plugins build nothing without the stack file.
     ids = by_status.get("Implemented", [])
     approved = by_status.get("Approved", [])
     built = plugin or stack is not None
-    changed = sorted({f.element for f in codes.get(
-        "SPEC_CHANGED_AFTER_STATUS", [])})
+    details = {f.element: f.details or {} for f in codes.get(
+        "SPEC_CHANGED_AFTER_STATUS", [])}
+    changed = sorted(details)
     # A Reviewed use case that changed needs the review again, not the audit.
     stale = [uid for uid in changed if statuses[uid] == "Reviewed"]
     changed = [uid for uid in changed if uid not in stale]
     if changed and built:
-        add("Construction", (audit or tests[0]) + " " + changed[0], changed,
-            changed[0] + " changed after its status " + statuses[changed[0]]
-            + " was set; if the audit confirms it, accept the state with "
-            "--update-baseline, else set the status back")
+        # Every changed use case in one step (#83): wording only is a
+        # person's call, accepted without an audit; else the audit, narrowed
+        # to the units the change reaches where the audit takes units (the
+        # layered one; the agents of the combined plugins do not).
+        def audit_of(uid):
+            scope = details[uid].get("scope")
+            if audit is None or plugin is not None or scope is None:
+                return (audit or tests[0]) + " " + uid
+            return (audit + " " + uid + " " + " ".join(scope)) if scope \
+                else None
+
+        def what(uid):
+            return uid + " (" + statuses[uid] + "): " + (
+                ", ".join(details[uid].get("changes", [])) or "changed")
+
+        commands = {uid: audit_of(uid) for uid in changed}
+        first = next((uid for uid in changed if commands[uid]), None)
+        listed = "; ".join(what(uid) + (
+            " -> " + commands[uid] if commands[uid] and uid != first
+            else " -> nothing to audit" if not commands[uid] else "")
+            for uid in changed)
+        reason = ("changed after the status was set: " + listed
+                  + ". A person judges each change first: wording only is "
+                  "accepted with --update-baseline, without an audit; else "
+                  "the audit, and once it confirms the use case, the same "
+                  "--update-baseline; a gap sets the status back")
+        candidates.append({
+            "phase": "Construction",
+            "command": commands[first] if first else
+            "Acceptance of the changes to " + ", ".join(changed),
+            "ids": changed, "reason": reason,
+            "changes": {uid: dict(details[uid], command=commands[uid])
+                        for uid in changed}})
     if ids and built:
         then = tests[1:] + ([audit] if audit else [])
         add("Construction", tests[0] + " " + ids[0], ids,
@@ -2792,8 +3059,9 @@ def next_step(docs, validator, bpmn, anchors, plugin=None, baseline=None):
             "Approved")
     if stale:
         add("Construction", "/spec-review " + stale[0], stale, stale[0]
-            + " changed after it was set to Reviewed; once the review says "
-            "it is ready again, commit the Reviewed status anew")
+            + " changed after it was set to Reviewed (" + ", ".join(
+                details[stale[0]].get("changes", [])) + "); once the review "
+            "says it is ready again, commit the Reviewed status anew")
     drafts = by_status.get("Draft", [])
     if drafts:
         uid = drafts[0]
@@ -2884,6 +3152,16 @@ def next_step(docs, validator, bpmn, anchors, plugin=None, baseline=None):
         state.setdefault("notes", []).append(
             "guide_anchor.py (user-guide skill) not found; the user guide "
             "is not checked")
+    # Not a step: committing is the user's, and no skill changes the Git
+    # state. A reminder, because the commit is the reference of
+    # SPEC_CHANGED_AFTER_STATUS.
+    uncommitted = uncommitted_statuses(docs, specs) if in_git else []
+    state["uncommitted_status"] = uncommitted
+    if uncommitted:
+        state.setdefault("notes", []).append(
+            "the status of " + ", ".join(uncommitted) + " is not committed "
+            "yet; commit it when you set a status, so that a later change "
+            "of the specification can be compared with it")
     return {"state": state, "next": candidates[:2], "pending": candidates}
 
 
@@ -3083,9 +3361,7 @@ def render_report(matrix, findings, suppressed, docs):
         if cov["excluded"]:
             note += " Out of scope (Deferred, Rejected): " \
                 + ", ".join(cov["excluded"]) + "."
-        if cov["system_wide"]:
-            note += " System-wide (no use case links them): " \
-                + ", ".join(cov["system_wide"]) + "."
+        note += system_wide_note(cov)
         out.append('<p class="muted">%s</p>' % esc(note))
         out.append(table(["Stage", "Reached", "", "Missing"], [
             [esc(st["stage"]), "%d / %d" % (st["reached"], cov["active"]),
@@ -4086,9 +4362,9 @@ def self_test_tolerance(failures, validator, bpmn, anchors):
 
 def self_test():
     failures = []
-    validator = load_sibling("*use-case-spec/scripts/validate_use_case.py",
+    validator = load_sibling("use-case-spec", "validate_use_case.py",
                              "validate_use_case")
-    bpmn = load_sibling("*test-case/scripts/bpmn_paths.py", "bpmn_paths")
+    bpmn = load_sibling("test-case", "bpmn_paths.py", "bpmn_paths")
     if validator is None or bpmn is None:
         failures.append("sibling scripts validate_use_case.py and "
                         "bpmn_paths.py must be found in the repository")
@@ -4422,9 +4698,10 @@ endlegend
         if got != [["FR-004"], ["FR-002"], ["FR-001"]] \
                 or cov["system_wide"] != ["NFR-001"]:
             failures.append("coverage: broken fixture wrong, got " + str(cov))
-        if "System-wide (no use case links them): NFR-001" \
+        if "System-wide (no use case links them): NFR-001 (no ADR)." \
                 not in render_trace(trace(root)) \
-                or "System-wide (no use case links them): NFR-001" not in page:
+                or "System-wide (no use case links them): NFR-001 (no ADR)." \
+                not in page:
             failures.append("coverage: system-wide NFR-001 not rendered")
         unmapped = [f.path for f in found if f.code == "BPMN_UNMAPPED"]
         if any(p.endswith("BP-002-checkout.bpmn") for p in unmapped):
@@ -4556,6 +4833,15 @@ endlegend
                for d in matrix["decisions"]]
         if got != ADRS_TRACE:
             failures.append("adr: trace wrong, got " + str(got))
+        # A system-wide requirement names the ADRs that realize it; a
+        # superseded one does not count, a proposed one does.
+        if matrix["coverage"]["system_wide_decisions"] != {
+                "NFR-001": ["ADR-001"], "C-001": ["ADR-003", "ADR-004"]} \
+                or "System-wide (no use case links them): NFR-001 (ADR-001), "\
+                "C-001 (ADR-003, ADR-004)." not in render_trace(matrix):
+            failures.append("adr: system-wide requirements should name the "
+                            "active ADRs that link them, got "
+                            + str(matrix["coverage"]))
         if [d["id"] for d in filter_trace(matrix, "C-001")["decisions"]] \
                 != ["ADR-002", "ADR-003", "ADR-004"]:
             failures.append("adr: --only C-001 should keep ADR-002 to ADR-004")
@@ -4573,7 +4859,7 @@ endlegend
                             % (sorted(ADRS_BROKEN_EXPECTED - found),
                                sorted(found - ADRS_BROKEN_EXPECTED)))
 
-    anchors = load_sibling("*user-guide/scripts/guide_anchor.py",
+    anchors = load_sibling("user-guide", "guide_anchor.py",
                            "guide_anchor")
     if anchors is None:
         failures.append("next: guide_anchor.py must be found in the "
@@ -4672,6 +4958,27 @@ endlegend
             failures.append("next: answered blocking question should lead "
                             "to /use-case-spec UC-001, got " + str(got))
         os.remove(os.path.join(root, "open_questions.md"))
+        write_fixture(root, {"open_questions.md": "# Open Questions\n\n"
+                             "## OQ-001: Which data does a guest need?\n\n"
+                             "**Element:** UC-002 step 2\n**Raised by:** "
+                             "/use-case-implement\n**Blocking:** No\n"
+                             "**Status:** Answered\n**Answer:** The name "
+                             "only\n\n## OQ-002: Which order?\n\n"
+                             "**Element:** UC-002 step 3\n**Raised by:** "
+                             "/use-case-implement\n**Blocking:** No\n"
+                             "**Status:** Answered\n**Answer:** By date\n"
+                             "\n## OQ-003: How long is a name?\n\n"
+                             "**Element:** UC-001 step 1\n**Raised by:** "
+                             "/use-case-spec\n**Blocking:** No\n"
+                             "**Status:** Open\n"})
+        result = next_step(root, validator, bpmn, anchors)
+        got = [(c["command"], c["ids"]) for c in result["pending"]]
+        if got[:1] != [("/use-case-spec UC-002", ["OQ-001", "OQ-002"])] \
+                or [c for c, _ in got[1:2]] != ["/use-case-test UC-001"]:
+            failures.append("next: answered non-blocking questions should "
+                            "lead to /use-case-spec UC-002 before the tests, "
+                            "got " + str(got))
+        os.remove(os.path.join(root, "open_questions.md"))
 
         status(uc1, "Tested")
         status(uc2, "Done")
@@ -4718,6 +5025,117 @@ endlegend
                 failures.append("next: release notes written since the tag "
                                 "should not be offered again")
 
+    # #83: a change is named element by element, and an audit of it
+    # covers only the units it reaches.
+    req = "\n**Requirements:** [FR-001](../requirements.md)\n"
+    base = spec_text("UC-001", "Create Guest", req, RULE_TEXT,
+                     status="Tested")
+
+    def compare(text, rids=("FR-001",), rewritten=()):
+        then = ["FR-001"] + [rid for rid in rewritten if rid != "FR-001"]
+        return changed_elements(base.splitlines(), text.splitlines(),
+                                then, sorted(rids), list(rewritten))
+
+    for label, text, rids, rewritten, want in (
+            ("status only", base.replace("Tested", "Done"), ("FR-001",),
+             (), ([], [])),
+            ("one word of a rule", base.replace("eighteen", "twenty-one"),
+             ("FR-001",), (), (["BR-001"], ["BR-001"])),
+            ("a step and the flow that branches from it",
+             base.replace("enters the create guest data",
+                          "types the create guest data"), ("FR-001",), (),
+             (["Step 2"], ["Step 2", "A1"])),
+            ("a step added", base.replace(
+                "3. System records", "3. System checks the data.\n"
+                "4. System records"), ("FR-001",), (), None),
+            ("the goal", base.replace("Clerk records", "Clerk stores"),
+             ("FR-001",), (), (["Goal"], None)),
+            ("a postcondition", base.replace("- The create guest is",
+                                             "- The guest is"),
+             ("FR-001",), (), (["Post-S-1"], ["Post-S-1"])),
+            ("a new rule", base + "\n### BR-002: Name\n\nA name.\n",
+             ("FR-001",), (), (["BR-002 new"], ["BR-002"])),
+            ("an NFR linked", base.replace("[FR-001]", "[FR-001, NFR-001]"),
+             ("FR-001", "NFR-001"), (),
+             (["requirement link +NFR-001"], ["NFR-001"])),
+            ("an FR linked", base.replace("[FR-001]", "[FR-001, FR-002]"),
+             ("FR-001", "FR-002"), (),
+             (["requirement link +FR-002"], None)),
+            ("a link replaced by an FR", base.replace("[FR-001]", "[FR-002]"),
+             ("FR-002",), (), None),
+            ("an NFR rewritten in the catalog", base, ("FR-001", "NFR-001"),
+             ("NFR-001",), (["NFR-001 in the catalog"], ["NFR-001"]))):
+        got = compare(text, rids, rewritten)
+        if want is None:
+            if got[1] is not None:
+                failures.append("changed elements: " + label + " should "
+                                "reach the whole use case, got " + str(got))
+        elif got != (want[0], want[1]):
+            failures.append("changed elements: " + label + " wrong, got "
+                            + str(got))
+    got = changed_elements(base.splitlines(), base.replace(
+        "[FR-001]", "[]").splitlines(), ["FR-001"], [], [])
+    if got != (["requirement link -FR-001"], []):
+        failures.append("changed elements: a removed link reaches no unit, "
+                        "got " + str(got))
+
+    if shutil.which("git"):
+        with tempfile.TemporaryDirectory() as root:
+            write_fixture(root, CLEAN)
+            write_fixture(root, {"architecture/stack.md": NEXT_STACK})
+            os.remove(os.path.join(root, "open_questions.md"))
+            uc1 = os.path.join(root, "use_cases", "UC-001-create-guest.md")
+            uc2 = os.path.join(root, "use_cases", "UC-002-reserve-room.md")
+            for path in (uc1, uc2):
+                with open(path, encoding="utf-8") as handle:
+                    text = handle.read().replace("**Status:** Approved",
+                                                 "**Status:** Tested", 1)
+                with open(path, "w", encoding="utf-8") as handle:
+                    handle.write(text)
+            git_fixture(root, "init", "-q")
+            git_fixture(root, "add", "-A")
+            git_fixture(root, "commit", "-q", "-m", "tested")
+            for path, old, new in (
+                    (uc1, "eighteen", "twenty-one"),
+                    (uc2, "applies to every", "applies to each")):
+                with open(path, encoding="utf-8") as handle:
+                    text = handle.read().replace(old, new, 1)
+                with open(path, "w", encoding="utf-8") as handle:
+                    handle.write(text)
+            result = next_step(root, validator, bpmn, anchors)
+            step = [c for c in result["pending"]
+                    if c["command"].startswith("/use-case-coverage")]
+            if len(step) != 1 \
+                    or step[0]["command"] != "/use-case-coverage UC-001 " \
+                    "BR-001" or step[0]["ids"] != ["UC-001", "UC-002"] \
+                    or "UC-002 (Tested): BR-001 -> /use-case-coverage " \
+                    "UC-002 BR-001" not in step[0]["reason"] \
+                    or "wording only is accepted with --update-baseline" \
+                    not in step[0]["reason"]:
+                failures.append("next: every changed use case in one step, "
+                                "each with its scoped audit, got "
+                                + str(step))
+            if "/coverage-check UC-001" not in next_commands(
+                    root, validator, bpmn, anchors, "aiup-vaadin-jooq"):
+                failures.append("next: the audit of a combined plugin takes "
+                                "no units")
+            with open(uc2, encoding="utf-8") as handle:
+                text = handle.read().replace("applies to each",
+                                             "applies to every", 1)
+            with open(uc2, "w", encoding="utf-8") as handle:
+                handle.write(text.replace("[FR-002]", "[FR-002, FR-001]", 1))
+            with open(uc1, encoding="utf-8") as handle:
+                text = handle.read().replace("twenty-one", "eighteen", 1)
+            with open(uc1, "w", encoding="utf-8") as handle:
+                handle.write(text.replace("[FR-001]", "[]"))
+            result = next_step(root, validator, bpmn, anchors)
+            step = [c for c in result["pending"] if "UC-001" in c["ids"]
+                    and "changes" in c]
+            if not step or step[0]["changes"]["UC-001"]["command"] is not None \
+                    or step[0]["command"] != "/use-case-coverage UC-002":
+                failures.append("next: a removed link needs no audit, an FR "
+                                "linked the full one, got " + str(step))
+
     with tempfile.TemporaryDirectory() as root:
         # #66: Reviewed waits for the product owner, not for another review;
         # a Reviewed use case changed since is reviewed again.
@@ -4741,6 +5159,24 @@ endlegend
             git_fixture(root, "init", "-q")
             git_fixture(root, "add", "-A")
             git_fixture(root, "commit", "-q", "-m", "reviewed")
+            state = next_step(root, validator, bpmn, anchors)["state"]
+            if state["uncommitted_status"] or state.get("notes"):
+                failures.append("next: a committed status needs no reminder, "
+                                "got " + str(state))
+            with open(uc2, encoding="utf-8") as handle:
+                draft = handle.read()
+            with open(uc2, "w", encoding="utf-8") as handle:
+                handle.write(draft.replace("**Status:** Draft",
+                                           "**Status:** Reviewed", 1))
+            result = next_step(root, validator, bpmn, anchors)
+            notes = result["state"].get("notes", [])
+            if result["state"]["uncommitted_status"] != ["UC-002"] \
+                    or not any("UC-002 is not committed" in n for n in notes) \
+                    or "Note: the status of UC-002" not in render_next(result):
+                failures.append("next: an uncommitted status should be "
+                                "named in a note, got " + str(result["state"]))
+            with open(uc2, "w", encoding="utf-8") as handle:
+                handle.write(draft)
             with open(uc1, "a", encoding="utf-8") as handle:
                 handle.write("\n- A new rule.\n")
             stale = [f for f in lint(root, validator, bpmn)
@@ -4832,13 +5268,15 @@ endlegend
                  "I want to record adult guests")
             got = codes_of(changed)
             if [(f.severity, f.element) for f in got] != [(WARN, "UC-001")] \
-                    or "FR-001 changed" not in got[0].message:
+                    or "(FR-001 in the catalog); run the coverage audit " \
+                    "again" not in got[0].message \
+                    or got[0].details["scope"] is not None:
                 failures.append("changed: FR-001 not reported, got "
                                 + str(got))
             edit(uc1, "## Preconditions", "## Preconditions\n\n- A new one")
             got = codes_of(changed)
-            if len(got) != 1 or "the specification, FR-001 changed" \
-                    not in got[0].message:
+            if len(got) != 1 or "(Pre-1; Pre-2 new; FR-001 in the " \
+                    "catalog)" not in got[0].message:
                 failures.append("changed: use case not reported, got "
                                 + str(got))
             if "/coverage-check UC-001" not in next_commands(
@@ -5091,7 +5529,7 @@ def main(argv):
             print(render_trace(matrix))
         return 0
 
-    bpmn = load_sibling("*test-case/scripts/bpmn_paths.py", "bpmn_paths")
+    bpmn = load_sibling("test-case", "bpmn_paths.py", "bpmn_paths")
     if args.impact:
         try:
             result = impact(args.docs, bpmn, args.impact)
@@ -5104,11 +5542,11 @@ def main(argv):
             print(render_impact(result))
         return 0
 
-    validator = load_sibling("*use-case-spec/scripts/validate_use_case.py",
+    validator = load_sibling("use-case-spec", "validate_use_case.py",
                              "validate_use_case")
     baseline = args.baseline or os.path.join(args.docs, BASELINE_NAME)
     if args.next:
-        anchors = load_sibling("*user-guide/scripts/guide_anchor.py",
+        anchors = load_sibling("user-guide", "guide_anchor.py",
                                "guide_anchor")
         result = next_step(args.docs, validator, bpmn, anchors,
                            args.stack_plugin,
