@@ -32,11 +32,12 @@ case's Secondary Actors line says (a payment provider, a channel manager). It is
 separate application that calls *us* — and never an entry layer. A project that calls no external system marks it
 `–`; which systems it calls is the section "External systems" below.
 
-¹ **A Vaadin Flow UI may sit on the persistence layer.** A project can decide against a service layer — a thin
-`ui` + `domain` design, usually recorded in an ADR: the Service row is `–`, the view calls the repositories, the
-repository is the transaction boundary, and the view and its form enforce the business rules, with the query
-condition or database constraint below where one fits. This holds only while the Flow UI is the single entry
-point: an API layer needs the service layer, because both entry layers would have to enforce the same rules, a
+¹ **A UI that runs in the application's process may sit on the persistence layer** when its tests run *in process,
+real database* (its layer skill's Tests run column; a Vaadin Flow UI, for example). A project can decide against a service
+layer — a thin `ui` + `domain` design, usually recorded in an ADR: the Service row is `–`, the view calls the
+repositories, the repository is the transaction boundary, and the view and its form enforce the business rules,
+with the query condition or database constraint below where one fits. This holds only while that UI is the single
+entry point: an API layer needs the service layer, because both entry layers would have to enforce the same rules, a
 Hilla UI needs it, because its `@BrowserCallable` endpoint is a remote API the browser calls, and a Client layer
 needs it, because the service is what calls an external system's port and lets its failure pass through. A use case
 offered through the service alone (a scheduled job) needs it too.
@@ -95,16 +96,16 @@ every other skill and the coverage agent look the layer up in that table and nev
 real database*, that layer is the **integration layer**. When it does not — a UI whose tests mock the backend — the
 integration layer is the layer that entry layer calls, by the same rule:
 
-| Entry layer | Its tests              | Integration layer                                         |
-|-------------|------------------------|-----------------------------------------------------------|
-| Vaadin Flow | in process             | UI                                                        |
-| Hilla       | backend mocked         | Service — the `@BrowserCallable` endpoint calls it directly |
-| Angular     | backend mocked         | API — the UI reaches the service through it               |
-| Next.js     | backend mocked         | API — the UI reaches the service through it               |
-| REST API    | in process             | API                                                       |
-| Service     | in process             | Service                                                   |
+| Entry layer                                                     | Its tests      | Integration layer                                             |
+|-----------------------------------------------------------------|----------------|---------------------------------------------------------------|
+| A UI in the application's process (Vaadin Flow, for example)    | in process     | UI                                                            |
+| A UI with an endpoint of its own that calls the service (Hilla) | backend mocked | Service — the endpoint (`@BrowserCallable`) calls it directly |
+| A client-side UI (Angular, Next.js, for example)                | backend mocked | API — the UI reaches the service through it                   |
+| A REST API                                                      | in process     | API                                                           |
+| The service                                                     | in process     | Service                                                       |
 
-Because the rule starts at the entry point, an API next to a Vaadin Flow or Hilla UI never moves the UI's
+The technologies are examples; a UI's row follows from its layer skill's Tests run column. Because the rule starts
+at the entry point, an API next to a UI that calls the service directly (Vaadin Flow, Hilla) never moves the UI's
 integration layer: the UI does not call it. It is the integration layer only of the use cases offered through it
 alone. A layer built without a layer skill (Skill column `–`) has no `layer.md`: count a server-side technology
 (Spring MVC, NestJS, a JVM UI framework) as *in process, real database*, and ask about any other. E2E is never an entry
@@ -169,11 +170,13 @@ plugin outside this marketplace needs no row here. `scripts/check-layer-catalog.
 | `aiup-nestjs`      | Service     | `nest-service`     | `nest-service-test`        | in process, real database   |
 | `aiup-nestjs`      | API         | `nest-rest`        | `nest-rest-test`           | in process, real database   |
 | `aiup-nextjs`      | UI          | `nextjs-ui`        | `nextjs-ui-test`           | backend mocked              |
+| `aiup-shadleaf`    | UI          | `shadleaf-ui`      | `shadleaf-ui-test`         | in process, real database   |
+| `aiup-shadleaf`    | E2E         | –                  | `shadleaf-e2e-test`        | running application         |
 
-`aiup-jooq`, `aiup-jpa`, and `aiup-vaadin` build on Spring Boot and declare `aiup-spring-boot` as a plugin
+`aiup-jooq`, `aiup-jpa`, `aiup-vaadin`, and `aiup-shadleaf` build on Spring Boot and declare `aiup-spring-boot` as a plugin
 dependency, so Claude Code installs it with them: its service layer is what their persistence, UI, and tests connect
-to, and the persistence skills read the module layout reference of `spring-service`. Tessl has no dependency field; install
-`aiup-spring-boot` next to them there. `aiup-drizzle` declares `aiup-nestjs` the same way: its repositories are
+to, and the persistence skills read the module layout reference of `spring-service`. `npx skills` installs one plugin
+folder and no dependencies; install `aiup-spring-boot` next to them there. `aiup-drizzle` declares `aiup-nestjs` the same way: its repositories are
 NestJS providers, and its skills read the module layout and test setup references of that plugin. `aiup-flyway`,
 `aiup-angular`, `aiup-nestjs`, `aiup-nextjs`, and `aiup-playwright` need only `aiup-core`, so Angular and Next.js
 can sit on any API layer: their UI skills build on the Handover of whichever API skill the stack file names. `aiup-nestjs` reads no file of another plugin, but its service and test skills are written for Drizzle
@@ -188,6 +191,8 @@ another persistence technology (Prisma, TypeORM) records its own skills for thos
 | REST API, Spring Boot, JPA      | `aiup-flyway`, `aiup-jpa`, `aiup-spring-boot`                                    | API               |
 | Vaadin Flow, jOOQ               | `aiup-flyway`, `aiup-jooq`, `aiup-spring-boot`, `aiup-vaadin`                    | UI                |
 | Vaadin Flow and a REST API, jOOQ | `aiup-flyway`, `aiup-jooq`, `aiup-spring-boot`, `aiup-vaadin`                    | UI (API for `API`-only use cases) |
+| Shadleaf, jOOQ                  | `aiup-flyway`, `aiup-jooq`, `aiup-spring-boot`, `aiup-shadleaf`                  | UI                |
+| Shadleaf, JPA                   | `aiup-flyway`, `aiup-jpa`, `aiup-spring-boot`, `aiup-shadleaf`                   | UI                |
 | Hilla, jOOQ                     | `aiup-flyway`, `aiup-jooq`, `aiup-spring-boot`, `aiup-vaadin`                    | Service           |
 | Hilla and a REST API, jOOQ      | `aiup-flyway`, `aiup-jooq`, `aiup-spring-boot`, `aiup-vaadin`                    | Service (API for `API`-only use cases) |
 | Angular, Spring Boot, JPA       | `aiup-flyway`, `aiup-jpa`, `aiup-spring-boot`, `aiup-angular`, `aiup-playwright` | API               |

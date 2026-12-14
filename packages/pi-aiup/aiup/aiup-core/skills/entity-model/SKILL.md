@@ -6,12 +6,10 @@ description: >
   Use when the user asks to "create an entity model", "design a data model",
   "draw an ERD", "define database schema", "model entities", or mentions
   entity-relationship diagram, ER diagram, database design, or data modeling.
-  Also trigger whenever the task is to produce, write, or design an entity
-  model or data model document (e.g. docs/entity_model.md) from a requirements
-  catalog — including phrasings like "data model design", "the team needs an
-  entity model before development", or a request to document entities with
-  attributes, data types, precision, and validation or cross-attribute
-  constraints.
+  Also trigger whenever the task is to produce or update an entity model or
+  data model document (e.g. docs/entity_model.md) from a requirements catalog,
+  including a request to document entities with attributes, data types,
+  precision, and validation or cross-attribute constraints.
 ---
 
 <!--
@@ -210,7 +208,10 @@ module's folder under `docs/use_cases/`. Keep that structure when you update the
 
 ## Workflow
 
-1. Read the requirements document
+1. Read the requirements document and `docs/glossary.md` when it exists. Every value, bound, and state they state —
+   among them the answers the clarify step of `/requirements` wrote into the rows and terms (`A book that may not be
+   lent any more is kept with 0 copies`) — is decided: take it over, never tighten or loosen it with a default of your
+   own (`copies: Min: 1` against a requirement that allows 0). A rule they leave open is yours to decide or ask in step 2
 2. **Clarify before writing.** Scan the sources with [references/clarify-checklist.md](references/clarify-checklist.md)
    and ask the user the questions whose answer changes the model and has no reasonable default — at most five, the most
    important first (entities and cardinality before ranges and lengths), each with a recommended option. Write the
@@ -240,6 +241,9 @@ module's folder under `docs/use_cases/`. Keep that structure when you update the
     - Multi-column constraints are a `#### Constraints` bullet list below the table
     - All Data Type values come from the Data Types table above (no SQL types anywhere)
     - Every Validation Rules cell is a key value, or a nullability rule followed by rules of the vocabulary in the order of its Position column
+    - No Validation Rules cell, `Values:` list, or constraint contradicts a requirement or a glossary term: a bound
+      excludes no value a requirement allows (a count that may drop to 0 has `Min: 0`), and admits none it rules out.
+      A contradiction you cannot settle from the requirements is a question for step 2, never a silent choice
     - With modules: every entity has one section in one module file, every entity a module's diagram names is its own
       or listed in its `From other modules:` line, and the `## Modules` table links every module file
     - When you wrote to `docs/open_questions.md`, check it as section "Checking the File" of `/open-questions` says

@@ -60,24 +60,6 @@ for detailed inputs, outputs, and behavior.
 
 ## Installation
 
-### Tessl
-
-Initialize the project once:
-
-```sh
-tessl init --agent agents
-```
-
-`agents` is the vendor-neutral layout; use `claude-code`, `cursor`, `gemini`, `codex`, `copilot`, or `copilot-vscode`
-for a specific host. Then install the plugin:
-
-```sh
-tessl install ai-unified-process/aiup-core
-```
-
-Depending on the configured agent, skills may be exposed as slash commands or invoked by intent, for example
-"create the requirements catalog".
-
 ### Claude Code
 
 ```text
@@ -86,6 +68,15 @@ Depending on the configured agent, skills may be exposed as slash commands or in
 ```
 
 See the marketplace [installation guides](../docs/installation/) for other agents and manual adoption.
+
+### Other agents (npx skills)
+
+```sh
+npx skills add AI-Unified-Process/marketplace/aiup-core
+```
+
+[`npx skills`](https://skills.sh) installs the skills of one plugin folder for the agents it detects. See [Agent Plugins
+and manual installation](../docs/installation/other-agents.md).
 
 ## Prerequisites
 
@@ -130,6 +121,8 @@ your-project/
 
 `/spec-review` checks these files against each other. Its bundled script `spec_lint.py` needs only Python and can
 run as a blocking CI gate; accepted findings of an existing project go into `docs/.spec-lint-baseline.json`.
+The advisory semantic review runs in the read-only [`spec-reviewer`](agents/spec-reviewer.md) sub-agent, which
+judges the documents on disk with a clean context, not with what the author meant.
 `/spec-review report` writes `docs/spec-report.html`: requirement coverage, the traceability matrix, and the findings
 on one page. `/spec-review impact FR-014` lists what a change to a requirement, business rule, or use case affects
 before anything is edited, with the trace behind each hit and the skills that carry the change through.

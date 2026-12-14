@@ -8,11 +8,10 @@ description: >
   script. Use when the user asks to "write a use case", "specify a use case", "document
   system behavior", "define scenarios", "write a functional spec", or mentions
   use case specification, acceptance criteria, or user scenarios. Also trigger
-  whenever the task is to write use case specification documents for the use
-  cases in a use case diagram (e.g. docs/use_cases.puml) — including phrasings
-  like "detailed use case specifications before writing any code", "one file
-  per use case", or a request to cover the happy path, alternative flows,
-  postconditions, and business rules for each use case.
+  whenever the task is to write specification documents for the use cases in a
+  use case diagram (e.g. docs/use_cases.puml), one file each, including a
+  request to cover the happy path, alternative flows, postconditions, and
+  business rules for each use case.
 ---
 
 <!--
@@ -75,7 +74,7 @@ success postconditions paired with failure postconditions written as minimum gua
 containing this SKILL.md, not to the project root.
 
 The normative definition of the format — including the German variant and the
-tolerances of the AI Unified Process Studio structured editor — is
+accepted alternative forms and extensions — is
 [references/format-spec.md](references/format-spec.md); what goes into the Overview lines and the failure
 postconditions is in [references/overview-and-postconditions.md](references/overview-and-postconditions.md). A machine check of both
 the structure and the rules of this skill is bundled as
@@ -181,6 +180,14 @@ in the implementation, not the specification.
     never merge two use cases into one file, and never leave a planned file unwritten.
 13. Check each file against steps 6–11 and "Step writing guidelines" — the definition of done; the validator in
     step 14 checks most of it mechanically. Fix anything that fails.
+    Then check it the way `/spec-review` will, so that the review does not send it back for what you could have seen:
+    read its review checklist — locate it with a glob for `**/*spec-review/references/review-checklist.md`; the
+    folder may carry a host prefix such as `tessl__spec-review` — and go through its sections on wrong level,
+    completeness, testability, ambiguity, trigger and preconditions, and actors for every use case you wrote. When you
+    fix the findings of a review, fix all of them in this run, and check every element you changed or added, not only
+    the one a finding names: a new alternative flow needs the step its trigger names, an end, and failure
+    postconditions that still hold; a new rule needs a step that applies it. Fix what you find. Without the checklist
+    (`/spec-review` not installed) skip this check.
 14. **Final verification (do this before declaring done):** list the contents of
     `docs/use_cases/` (with modules, the module folders) and confirm every `UC-XXX` from your scope has exactly one
     file present, named as "File naming" says. Rename any mismatch. Then run the bundled validator over every file you wrote (the script
@@ -191,17 +198,34 @@ in the implementation, not the specification.
     ```
 
     Fix every reported problem and re-run until it exits cleanly. Errors mean the
-    Studio structured editor cannot read the file; warnings mean a rule of this
-    skill is violated — e.g. an implementation term in a step, which "Step writing guidelines" shows how to rewrite.
+    file violates the structural grammar; warnings identify skill-contract violations
+    or noncanonical forms — e.g. an implementation term in a step, which "Step writing guidelines" shows how to rewrite.
     When you wrote to `docs/open_questions.md`, check it as section "Checking the File" of `/open-questions` says
     (`spec_lint.py --questions`) and fix every finding on a section you wrote.
 15. Mark todo complete.
-16. **Quality gate — hand off, do not self-review.** The validator checks structure; it cannot judge
-    whether a use case is a user goal, whether its actors are right, whether the scenario reaches the
-    goal, whether every failing step has a flow, or whether rules and postconditions are testable.
+16. **Quality gate — hand off to the review.** The validator checks structure, and your check in step 13 sees
+    only the text you wrote; neither replaces an independent judgment of whether a use case is a user goal, whether
+    its actors are right, whether the scenario reaches the goal, whether every failing step has a flow, whether rules
+    and postconditions are testable, or whether its rules contradict another use case's.
     That semantic review is `/spec-review`. Tell the user which files you wrote, list what step 3
     clarified, assumed, and left open with the ids of the open questions (the report format is in the clarification
    checklist), and offer
     `/spec-review UC-XXX` for each of them (or `/spec-review` for the whole project after writing all
-    use cases) before a use case moves to `Reviewed`. Do not run it yourself and do not restate its
-    checklist here — one review, in one place.
+    use cases) before a use case moves to `Reviewed`. Do not run it yourself and do not copy its
+    checklist here — one checklist, in one place.
+17. **Suggest a status after a change.** When you changed a use case that was already at `Reviewed` or later, its
+    status no longer holds for the new text. This skill is the only one that changes a specification, so the
+    suggestion belongs here. Name the `**Status:**` line and the value you suggest, in the language of the document;
+    the user sets it, you do not:
+
+    | Status before    | The change alters a step, flow, rule, condition, or actor                                  |
+    |------------------|--------------------------------------------------------------------------------------------|
+    | `Reviewed`       | `Draft`, and `/spec-review UC-XXX`; `Reviewed` anew once it says ready                     |
+    | `Approved`       | `Draft`, and `/spec-review UC-XXX`; the product owner approves the new text again          |
+    | `Implemented`, `Tested`, `Done` | `Approved`, when the product owner approved the change; then `/use-case-implement UC-XXX` and `/use-case-test UC-XXX` for it (with a combined stack plugin, its `/implement` and test skills), and `/use-case-coverage UC-XXX` suggests the status again. Otherwise `Draft`, as above. A `Done` use case needs a new acceptance |
+
+    A change of wording alone keeps the status: say that `/spec-review` will report `SPEC_CHANGED_AFTER_STATUS`, naming
+    the changed elements, until the review (at `Reviewed`) confirms it, or (later) the user judges it wording only or a
+    coverage audit of the changed units confirms it, and the user accepts the state with
+    `spec_lint.py --update-baseline`. Remind the user to commit the status they set: that commit is what the check
+    compares with.

@@ -11,7 +11,8 @@ the entity model and use case specifications produced by [`aiup-core`](../aiup-c
 Vertical Slice features, and tests using bUnit, xUnit, and Playwright.
 
 This plugin is designed to continue from the specifications produced by `aiup-core`. For the complete AI Unified Process workflow,
-use it alongside `aiup-core` and select one stack plugin.
+use it alongside `aiup-core` and select one stack plugin. It declares `aiup-core` as a dependency, so Claude Code
+installs core with it; with `npx skills`, install `aiup-core` yourself.
 
 ## Skills and workflow
 
@@ -22,37 +23,19 @@ use it alongside `aiup-core` and select one stack plugin.
 | Construction | [`/bunit-test`](skills/bunit-test/SKILL.md)           | Browserless component tests for `.razor` pages             |
 | Construction | [`/dotnet-test`](skills/dotnet-test/SKILL.md)         | Backend unit and relational integration tests              |
 | Construction | [`/playwright-test`](skills/playwright-test/SKILL.md) | Native C# browser tests for `UC-*` or `TC-*` journeys      |
+| Construction | [`/coverage-check`](skills/coverage-check/SKILL.md)   | Read-only audit of a `UC-*` or `TC-*` against its spec     |
 
 ```text
 Construction
 ─────────────────────────────────────────────────
-/ef-migration  →  /implement  →  /bunit-test
-                              ↘  /dotnet-test
-                              ↘  /playwright-test
+/ef-migration  →  /implement  →  /dotnet-test      ↘
+                              →  /bunit-test       →  /coverage-check
+                              →  /playwright-test  ↗
 ```
 
 The linked `SKILL.md` files are the authoritative reference for detailed inputs, outputs, and behavior.
 
 ## Installation
-
-### Tessl
-
-Initialize the project once:
-
-```sh
-tessl init --agent agents
-```
-
-`agents` is the vendor-neutral layout; use `claude-code`, `cursor`, `gemini`, `codex`, `copilot`, or `copilot-vscode`
-for a specific host. Then install the plugins:
-
-```sh
-tessl install ai-unified-process/aiup-core
-tessl install ai-unified-process/aiup-blazor-dotnet
-```
-
-Depending on the configured agent, skills may be exposed as slash commands or invoked by intent, for example
-"implement UC-001".
 
 ### Claude Code
 
@@ -63,6 +46,18 @@ Depending on the configured agent, skills may be exposed as slash commands or in
 ```
 
 See the marketplace [installation guides](../docs/installation/) for other agents and manual adoption.
+
+### Other agents (npx skills)
+
+```sh
+npx skills add AI-Unified-Process/marketplace/aiup-core
+npx skills add AI-Unified-Process/marketplace/aiup-blazor-dotnet
+```
+
+[`npx skills`](https://skills.sh) installs the skills of one plugin folder for the agents it detects and installs no
+dependencies, so every plugin above is named. It copies skills only: add the MCP servers of `mcp.json` to the agent's
+MCP configuration by hand (see `rules/mcp-servers.md`). See [Agent Plugins and manual
+installation](../docs/installation/other-agents.md).
 
 ## Prerequisites
 
@@ -89,6 +84,7 @@ your-solution/
 ├── <Application>/
 │   ├── Data/                            # DbContext and EF configurations
 │   ├── Migrations/                      # /ef-migration
+│   ├── Integrations/<System>/           # /implement: port, exceptions, adapter of an external system
 │   └── Features/
 │       └── UCXXX_<FeatureName>/         # /implement
 ├── <Application>.Tests/                 # /bunit-test and /dotnet-test
@@ -98,12 +94,26 @@ your-solution/
 A feature folder can contain the Blazor page, code-behind, scoped CSS, command or query, handler, and validator. The
 skills inspect existing project and test conventions before selecting exact names and paths.
 
+## Authorization and external systems
+
+- **Authorization.** The use case's actor maps to a role or policy the project already defines. The page carries
+  `[Authorize]`, and the handler checks the role again, because a handler can be called from more than one place. The
+  acting user comes from `AuthenticationState`, never from a route, query, or form value. A missing role or a
+  project without authentication is reported as a gap, never invented. `/dotnet-test` tests the handler's check with
+  a user without the role, and `/playwright-test` tests the route.
+- **External systems.** A system on the use case's `**Secondary Actors:**` line is called through one port per
+  system (`I<System>Client` in `Integrations/<System>/`), with one exception per flow the system causes, carrying the
+  specification's message. Unavailability derives from `ExternalSystemException`. The wire format comes from a
+  contract the project holds, never invented, and a retry or fallback only from an NFR or an ADR. No test reaches
+  the system: `/dotnet-test` writes a fake of the port and tests the adapter against a stubbed `HttpMessageHandler`.
+  An E2E test that runs the app in process puts the same fake in place.
+
 ## Traceability
 
-The test skills mark every test with the use case, scenario, and business rules it verifies, so the AI Unified
-Process Navigator, AI Unified Studio, and coverage audits can find it. They create a `UseCaseAttribute` in the test
+The test skills mark every test with the use case, scenario, business rules, and linked NFRs or constraints it
+verifies, so `/coverage-check` and other traceability tools can find it. They create a `UseCaseAttribute` in the test
 project when it is missing and use it as `[UseCase("UC-001", Scenario = "A2: Invalid Postal Code", BusinessRules =
-["BR-003"])]`.
+["BR-003"], Requirements = ["NFR-002"])]`.
 
 | Test                          | Class name                   |
 |-------------------------------|------------------------------|

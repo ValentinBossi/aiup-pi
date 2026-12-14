@@ -7,8 +7,8 @@ description: >
   user asks to "check coverage of TC-001", "is TC-001 completely automated", "audit the journey", "show me the
   coverage matrix for the test case", "what is still missing for TC-001", or "can I set TC-001 to Automated". This is
   specification coverage, not line coverage. It reports only, with `html` also as docs/coverage/TC-XXX.html. For
-  projects that record layer plugins in docs/architecture/stack.md; the deprecated
-  aiup-vaadin-jooq and aiup-angular-jpa bring their own /coverage-check TC-XXX. A use case (UC-XXX) is /use-case-coverage. When the
+  projects that record layer plugins in docs/architecture/stack.md; aiup-blazor-dotnet
+  and the deprecated aiup-vaadin-jooq and aiup-angular-jpa bring their own /coverage-check TC-XXX. A use case (UC-XXX) is /use-case-coverage. When the
   user wants the gaps closed rather than listed, use /test-case-implement or /use-case-implement instead.
 ---
 
@@ -69,8 +69,10 @@ in one line before delegating (`Auditing TC-001, mode both.`).
 
 5. Present the returned report unchanged, and on a rerun add the comparison — the sections of `/use-case-coverage`
    named in [Instructions](#instructions).
-6. With `html`, write the report as `docs/coverage/TC-XXX.html` with the script of `/use-case-coverage`: locate it
-   with a glob for `**/*use-case-coverage/scripts/coverage_report.py` and follow its section "HTML Report".
+6. With `html`, write the report as `docs/coverage/TC-XXX.html` with the script of `/use-case-coverage`: it lies at a
+   fixed path, never searched for: `scripts/coverage_report.py` in the `use-case-coverage` skill folder next to the
+   folder of this skill, with the same host prefix (`tessl__use-case-coverage` next to `tessl__test-case-coverage`).
+   Run that file and no other, and follow its section "HTML Report".
 7. Offer the gap-closing commands — see [After the Report](#after-the-report). Then stop.
 
 With no id: if the conversation has just been working on a specific `TC-*`, propose that one and ask. Otherwise list

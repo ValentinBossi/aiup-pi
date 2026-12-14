@@ -109,8 +109,9 @@ neither the entity model nor the glossary defines.
   agree.
 - End your report with an **Open questions** list: one line per gap, naming its id and element (`OQ-007 UC-001
   step 4`), the question, and whether that part was left out or implemented with the reading the user chose; and one
-  line per blocking question that left an element out. Hand off to `/use-case-spec UC-XXX` to put the answers into
-  the specification.
+  line per blocking question that left an element out. An answer you recorded is not resolved: only
+  `/use-case-spec` writes it into the specification and sets the question to `Resolved`, so the hand-off line of
+  "After the Implementation" names `/use-case-spec UC-XXX` before the tests.
 - A choice the specification leaves to the implementation on purpose — a label, a layout, a column order, an
   endpoint path — is not a gap when the decision rights let you take it alone; follow the use case's mockup when it
   has one (see "Mockups"), then the project's existing conventions and `docs/architecture/stack.md`, and list it
@@ -327,10 +328,12 @@ and `/use-case-test` runs its Test skill — never build anything for it here.
       "API Contract"
    6. **UI** — with the use case's mockups, when it has a `**Mockup:**` line — see "Mockups"
 9. Run the Build command from `docs/architecture/stack.md` and fix compile errors in the code this run wrote.
-10. **Check the contract between the layers.** Every type, method, and endpoint a layer above calls exists with the
-    same name, field names, and types in the layer below; a client-side UI's request and response models match the
-    API's DTOs field by field, including nullability and date formats. Fix a mismatch in the layer that deviates
-    from the Handover of the layer below.
+10. **Check the contract the build cannot check.** The build in step 9 already checks names and types between the
+    layers it compiles together (the Java layers, or NestJS on Drizzle), and Hilla generates its TypeScript models
+    from the endpoints. Check by hand only the rest: the
+    hand-written request and response models of a client-side UI (Angular, Next.js) against the API's DTOs, field by
+    field, including nullability and date formats, and a Hilla view when the build runs no TypeScript check. Fix a
+    mismatch in the layer that deviates from the Handover of the layer below.
 11. Check that every business rule of the use case has its `UC-XXX BR-YYY` marker in at least one layer.
 12. Report and hand off — see [After the Implementation](#after-the-implementation).
 
@@ -351,7 +354,12 @@ Finish by:
 - When the user answered an architecture question in this run — a new library or dependency, a deviation from an
   ADR — one line that names the answer and `/architecture-decision` to record it; a deviation from an `Accepted` ADR
   is recorded as an ADR that supersedes it. Do not write the ADR yourself.
-- Ending with one hand-off line to the tests: `Next: /use-case-test UC-XXX`.
+- Ending with one hand-off line. When this run recorded a question as `Answered`, or implemented the answer of an
+  `Answered` question that was already there, the answer is in the code but not yet in the specification, and
+  `/spec-review` reports it as `OQ_UNRESOLVED` until it is: hand off to `/use-case-spec UC-XXX` first, naming the
+  questions (`Next: /use-case-spec UC-XXX to write the answers of OQ-013 and OQ-014 into the specification, then
+  /use-case-test UC-XXX`). The tests take the specification as their oracle, so they come after it. Otherwise:
+  `Next: /use-case-test UC-XXX`.
 - Only when the user explicitly wants an audit before any tests exist, point to `/use-case-coverage UC-XXX
   implementation`.
 - Leaving the specification's `**Status:**` line alone; the audit suggests the next value.
