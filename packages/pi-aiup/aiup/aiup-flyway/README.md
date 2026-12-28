@@ -52,19 +52,13 @@ constraint, and the skill keeps its rows in the Markers table of `docs/architect
 | Angular, Spring Boot, JPA   | `aiup-flyway`, `aiup-jpa`, `aiup-spring-boot`, `aiup-angular`, `aiup-playwright` |
 | Next.js, Spring Boot, JPA   | `aiup-flyway`, `aiup-jpa`, `aiup-spring-boot`, `aiup-nextjs`, `aiup-playwright`  |
 
-Do not combine the layer plugins with a combined stack plugin (`aiup-blazor-dotnet`, or the deprecated
+Do not combine the layer plugins with a combined stack plugin (the deprecated `aiup-blazor-dotnet`,
 `aiup-vaadin-jooq`, `aiup-angular-jpa`, `aiup-nestjs-nextjs`); those ship their own migration skill — `/flyway-migration` in
 `aiup-vaadin-jooq` and `aiup-angular-jpa`, `/ef-migration` in `aiup-blazor-dotnet`, `/drizzle-migration` in
-`aiup-nestjs-nextjs`. A TypeScript project on layer plugins uses `aiup-drizzle` for this layer.
+`aiup-nestjs-nextjs`. A TypeScript project on layer plugins uses `aiup-drizzle` for this layer, a .NET project
+`aiup-efcore`.
 
 ## Installation
-
-### Tessl
-
-```sh
-tessl install ai-unified-process/aiup-core
-tessl install ai-unified-process/aiup-flyway
-```
 
 ### Claude Code
 
@@ -75,6 +69,17 @@ tessl install ai-unified-process/aiup-flyway
 ```
 
 See the marketplace [installation guides](../docs/installation/) for other agents and manual adoption.
+
+### Other agents (npx skills)
+
+```sh
+npx skills add AI-Unified-Process/marketplace/aiup-core
+npx skills add AI-Unified-Process/marketplace/aiup-flyway
+```
+
+[`npx skills`](https://skills.sh) installs the skills of one plugin folder for the agents it detects and installs no
+dependencies, so every plugin above is named. It copies skills only: add the MCP servers of `mcp.json` to the agent's
+MCP configuration by hand. See [Agent Plugins and manual installation](../docs/installation/other-agents.md).
 
 ## MCP servers
 

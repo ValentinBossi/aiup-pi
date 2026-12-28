@@ -28,10 +28,17 @@ variants are in `format-spec.md` next to this file; this file says what goes int
   The trigger may coincide with step 1, but step 1 does not repeat it word for word.
 - **Requirements**, after the `Status` line, when `docs/requirements.md` exists: one Markdown link to the
   catalog whose link text lists the requirement ids — at least the functional requirements (`FR-*`) this use
-  case realizes, plus the non-functional requirements (`NFR-*`) and constraints (`C-*`) it must respect, e.g.
+  case realizes, plus the non-functional requirements (`NFR-*`) and constraints (`C-*`) that set a limit inside
+  this use case a test of it could check — a maximum length, a required role, an
+  external system it must call, an audit entry it must write — e.g.
   `**Requirements:** [FR-001, NFR-004, C-003](../requirements.md)` (`../../requirements.md` from a module
-  folder). List ids only, never copy requirement text — `requirements.md` stays the source of truth.
-  `/spec-review` uses the line to find requirements no use case covers and ids that do not exist.
+  folder). Leave out a system-wide quality every use case shares: availability, uptime, scalability, every
+  performance requirement (a response time, a throughput, a number of concurrent users — also one that names this
+  use case's screen, because only a load test measures it), transport encryption, the hosting platform. An architecture decision (`ADR-*`) realizes it,
+  a system-level test (load test, penetration test) verifies it, and linked to a use case it only ends as a gap in
+  that use case's coverage that no test of the use case can close. Unlinked, `/spec-review` lists it as system-wide,
+  with the ADRs that link it. List ids only, never copy requirement text — `requirements.md` stays the source of
+  truth. `/spec-review` uses the line to find requirements no use case covers and ids that do not exist.
 - **Layers** (German: `**Schichten:**`), directly after it, only when the use case is not offered through every
   entry point of the system: `UI` for an actor who works in the application's screens, `API` for an external
   system or client that calls the system, both comma-separated, or `Service` alone when no actor reaches it
@@ -56,6 +63,13 @@ variants are in `format-spec.md` next to this file; this file says what goes int
   flows and business rules stay in the specification, and field-level detail stays in the contract — never copy
   paths, field names, or status codes into the steps. Keep an existing line when you update a use case; add one
   only when the user names the contract, and never ask for one.
+- **Risk** (German: `**Risiko:** Hoch (…)`), directly after it, only when a person decided that a mistake in this use
+  case is expensive: `**Risk:** High (a wrong amount is paid out)`. `High` is the only value, and the reason in
+  parentheses, on the same line, is required: it tells the reviewer what to look for. It is not the priority of a
+  requirement, which says how important a feature is. Keep an existing line when you update a use case. When the
+  sources show that a wrong result would cost money, harm a person, or break the law, you may suggest the line in the
+  report, with a reason; write it only after the user said yes, never as an assumption. A use case without the line
+  is complete.
 
 ## Failure postconditions
 

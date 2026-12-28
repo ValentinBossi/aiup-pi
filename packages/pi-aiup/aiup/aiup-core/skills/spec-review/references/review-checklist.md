@@ -7,8 +7,41 @@ Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE.
 # Semantic Review Checklist
 
 The checks below need understanding, so `spec_lint.py` cannot make them. Each one says what to look for, where, and
-how to tell a finding from a false alarm. Severity is `warning` when the defect will make the implementation or the
-tests wrong, and `info` when it only makes the specification harder to read or maintain. Never `error`.
+how to tell a finding from a false alarm. Never `error`.
+
+## Severity
+
+A finding is `warning` only when you can name its consequence: what an implementation or a test written from this
+text would do, and why that is wrong or differs from what the specification means elsewhere ("a developer builds
+a 14-day loan, UC-002 expects 28"; "a tester cannot decide pass or fail: 'in time' has no limit"). Write that
+consequence into the finding. A finding without one is `info`, whatever severity its check below names: the
+severities of the checks are the most a finding of that kind can get, never the least. Everything that only makes
+the specification harder to read or maintain is `info`.
+
+Report what is on the page, not what could also be written: a case no requirement, rule, entity, or other use case
+gives a reason for (a concurrent edit, a lost connection, a timeout, a user who changes their mind) is not missing
+from the specification, and is no finding at all. When you are unsure whether something is a defect, it is `info`.
+
+## What to Read
+
+Read the documents in scope, plus what they depend on: the use cases a rule or a test case refers to,
+`requirements.md`, `entity_model.md` (with the module files under `entity_model/` it links), `glossary.md`,
+`use_cases.puml` (or the module diagram), and the `Open` and `Answered` questions of `open_questions.md` and the ADRs
+(`ADR-*.md` under a `decisions/`, `adr/`, or `adrs/` folder) when present. For a single use case, also read the
+business rules of the other use cases, because contradictions and duplicates live across files. An ambiguity an open
+question already asks is no new finding; name the question instead. Do not repeat a finding the lint already
+reported for the same element and defect, but still check that element against the rest of the checklist: a lint
+finding hides nothing else.
+
+## One Pass
+
+Go through every check below for every element in scope and report every finding you make, not the most important
+ones. A check that found something is no reason to skip the next one, and a defect held back for a later run costs the
+author one more round of `/use-case-spec` and `/spec-review`. When the fix of a `warning` will add text (a new
+alternative flow, a new business rule, a use case split in two), say in the same finding what that text must also
+cover so that the next run does not report it: the step its trigger names and how it ends, the failure postconditions
+it must keep, the glossary term it introduces. Name the requirement, not the wording: the author writes the fix.
+One pass means every finding at once, not more findings: the bar of [Severity](#severity) holds for each of them.
 
 ## 1. Contradictions
 
@@ -70,8 +103,11 @@ A subfunction the diagram draws as an `<<include>>` from several use cases is in
 
 **Where:** the Main Success Scenario, alternative flows, and postconditions.
 
-- A step that can fail — a validation, a lookup, a payment, a call to another system, a concurrent change — without
-  an alternative flow whose trigger references that step (`(step N)`)
+- A step that fails for a reason the specification gives — it validates the actor's input, it calls an external
+  system or a secondary actor, it applies a business rule that can reject, or a requirement, the entity model (a
+  unique or mandatory attribute), or another use case names a way it fails — without an alternative flow whose
+  trigger references that step (`(step N)`). A step that could only fail for a reason nothing in the documents
+  names (a concurrent change, a lookup that finds nothing it was just shown) is no finding
 - A failure postcondition that is not a minimum guarantee: a system reaction ("System displays an error message")
   or a statement true for only one failure path. Failure postconditions must hold for every unsuccessful end.
   A use case that changes no data has the placeholder `_None — the use case changes no data._` instead; a
@@ -87,7 +123,8 @@ A subfunction the diagram draws as an `<<include>>` from several use cases is in
 A use case without a `**Mockup:**` line is not incomplete: the line is optional, and the mockup is layout input for
 the UI layer skills, never part of the specification this checklist reviews. The same holds for a use case without
 an `**API:**` line: the agreed API contract is input for the API layer skills, and field names, paths, and status
-codes belong in the contract, not in the steps.
+codes belong in the contract, not in the steps. A use case without a `**Risk:**` line is complete too: a person decides
+the risk, so never report a missing one or judge the one given.
 
 Severity: `warning`.
 
@@ -187,17 +224,23 @@ diagram belongs to `/use-case-diagram`.
 **Where:** the `**Requirements:**` line of each use case against the `NFR-*` and `C-*` rows of `requirements.md`.
 
 The lint checks that every listed id exists and that every FR is covered; it cannot tell whether a use case forgot a
-quality attribute or a constraint that applies to it. Compare by topic: a response-time NFR for searches and a use
-case whose main step is a search; a data-protection NFR and a use case that records personal data; a constraint that
-names an external system and the use case that calls it. Report an NFR or a constraint that clearly applies but is
-not listed, and name the id.
+quality attribute or a constraint that applies to it. Compare by topic: a maximum-length NFR for comments and a use
+case whose main step writes a comment; a data-protection NFR and a use case that records personal data; a constraint that
+names an external system and the use case that calls it. Report an NFR or a constraint that sets a limit inside
+this use case a test of it could check but is not listed, and name the id.
+
+Report the opposite too: a listed NFR or constraint that states a system-wide quality no test of this use case can
+observe (availability, uptime, scalability, any performance requirement — a response time, a throughput, a number of
+concurrent users, also one that names this use case's screen —, transport encryption, the hosting platform). It belongs to no single use case: an architecture decision realizes it and a system-level test verifies
+it, and on the `**Requirements:**` line it only leaves the use case's coverage partial. Recommend removing the id;
+the coverage then lists it as system-wide, with the ADRs that link it. Severity `info`.
 
 This is also where UI, API, and technical detail that a use case must respect belongs: a use case does not describe
 it in its steps (see §3) but references the NFR or constraint that states it. Report detail in a step that should
 be an NFR or a constraint instead.
 
 Skip this check when there is no `requirements.md` or it has no NFRs and constraints. Severity: `info`, `warning`
-when the missing NFR or constraint sets a limit a test would check (a response time, a maximum, a mandatory system).
+when the missing NFR or constraint sets a limit a test would check (a maximum, a required role, a mandatory system).
 
 ## 11. Architecture decisions
 

@@ -47,36 +47,18 @@ Inception          Elaboration                             Construction         
 ```
 
 The six Construction skills from `/stack` on drive the layer plugins (`aiup-flyway`, `aiup-jooq`, `aiup-jpa`, `aiup-spring-boot`,
-`aiup-vaadin`, `aiup-angular`, `aiup-playwright`, `aiup-drizzle`, `aiup-nestjs`, `aiup-nextjs`), which require `aiup-core` 3.16.1 or later (`aiup-flyway`: 3.12.0): install one per layer of
+`aiup-vaadin`, `aiup-shadleaf`, `aiup-angular`, `aiup-playwright`, `aiup-drizzle`, `aiup-nestjs`, `aiup-nextjs`, `aiup-efcore`, `aiup-dotnet`, `aiup-blazor`), which require `aiup-core` 3.16.1 or later (`aiup-flyway`: 3.12.0, `aiup-shadleaf` and `aiup-blazor`: 3.28.0): install one per layer of
 your project, run `/stack` once,
 then `/use-case-implement UC-001`, `/use-case-test UC-001`, and `/use-case-coverage UC-001`; a journey goes
 through `/test-case-implement TC-001` and `/test-case-coverage TC-001`. `/use-case-coverage` delegates to the read-only
 [`uc-coverage-layered`](agents/uc-coverage-layered.md) sub-agent. With a combined stack plugin, use its own
-`/implement` and test skills instead; `aiup-vaadin-jooq`, `aiup-angular-jpa`, and `aiup-nestjs-nextjs` are deprecated
+`/implement` and test skills instead; `aiup-vaadin-jooq`, `aiup-angular-jpa`, `aiup-blazor-dotnet`, and `aiup-nestjs-nextjs` are deprecated
 (see the [migration guide](../docs/migration.md)).
 
 Each skill reads the artifacts created by earlier steps. The linked `SKILL.md` files are the authoritative reference
 for detailed inputs, outputs, and behavior.
 
 ## Installation
-
-### Tessl
-
-Initialize the project once:
-
-```sh
-tessl init --agent agents
-```
-
-`agents` is the vendor-neutral layout; use `claude-code`, `cursor`, `gemini`, `codex`, `copilot`, or `copilot-vscode`
-for a specific host. Then install the plugin:
-
-```sh
-tessl install ai-unified-process/aiup-core
-```
-
-Depending on the configured agent, skills may be exposed as slash commands or invoked by intent, for example
-"create the requirements catalog".
 
 ### Claude Code
 
@@ -86,6 +68,15 @@ Depending on the configured agent, skills may be exposed as slash commands or in
 ```
 
 See the marketplace [installation guides](../docs/installation/) for other agents and manual adoption.
+
+### Other agents (npx skills)
+
+```sh
+npx skills add AI-Unified-Process/marketplace/aiup-core
+```
+
+[`npx skills`](https://skills.sh) installs the skills of one plugin folder for the agents it detects. See [Agent Plugins
+and manual installation](../docs/installation/other-agents.md).
 
 ## Prerequisites
 
@@ -130,6 +121,8 @@ your-project/
 
 `/spec-review` checks these files against each other. Its bundled script `spec_lint.py` needs only Python and can
 run as a blocking CI gate; accepted findings of an existing project go into `docs/.spec-lint-baseline.json`.
+The advisory semantic review runs in the read-only [`spec-reviewer`](agents/spec-reviewer.md) sub-agent, which
+judges the documents on disk with a clean context, not with what the author meant.
 `/spec-review report` writes `docs/spec-report.html`: requirement coverage, the traceability matrix, and the findings
 on one page. `/spec-review impact FR-014` lists what a change to a requirement, business rule, or use case affects
 before anything is edited, with the trace behind each hit and the skills that carry the change through.
@@ -143,8 +136,9 @@ specifications, and test journeys without depending on which coding agent produc
 documentation paths above — `/spec-review` only its generated report, and the JSON result a caller asks for with
 `--output` outside `docs/` — and inspect an existing source tree when `/reverse-engineer` runs; `/stack` writes the stack file
 under `docs/architecture/`. The construction orchestrators `/use-case-implement`, `/use-case-test`, and
-`/test-case-implement` produce code and tests, but only by running the layer skills that
-`docs/architecture/stack.md` names — the layout is theirs, not core's. `/use-case-coverage` and
+`/test-case-implement` produce code and tests by running the layer skills that
+`docs/architecture/stack.md` names — the layout is theirs, not core's. A layer with a technology but no layer skill
+they build and test themselves, following the project's existing code. `/use-case-coverage` and
 `/test-case-coverage` only read. The installed layer plugins, or the selected combined stack plugin, detect or
 document the implementation layouts they support.
 
